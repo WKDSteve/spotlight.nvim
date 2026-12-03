@@ -25,11 +25,9 @@
 
 > Part of the [wkd](https://wkdsteve.github.io/wkd/) family — see this plugin's [page](https://wkdsteve.github.io/wkd/p/spotlight/) on the site.
 
-Mark any number of tokens in a log at once, in colors you can tell apart, and
-keep them there. You are reading a log. You spot a request id, a PID, an IP, an
-error code — and you want to see **every other occurrence, right now**.
-Several tokens at once, and they have to stay put: through searches, through
-scrolling, through a `:split`.
+Mark several tokens in a log at once (a request id, a PID, an IP, an error
+code), each in its own color. The marks stay through searches, scrolling and a
+`:split`.
 
 ---
 
