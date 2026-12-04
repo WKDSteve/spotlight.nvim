@@ -1,15 +1,13 @@
 # Workflow — using spotlight.nvim on a real log
 
 Every feature here is documented on its own in [`docs/FEATURES/`](FEATURES/README.md)
-and [`docs/BINDINGS.md`](BINDINGS.md). This is the different question: once
-you're staring at a 200 MB log and something looks wrong, what do you actually
-type, in what order, and where does it bite you if you're not paying
-attention.
+and [`docs/BINDINGS.md`](BINDINGS.md). This page shows the usual order of
+commands when looking for a problem in a large log, and which behaviours are
+easy to miss.
 
 ## The core loop: point, toggle, point again
 
-You open a log because something in it is wrong, not because you want to
-admire it. The loop is almost always:
+The usual loop:
 
 ```
 <leader>sK   " cursor on a request id -> every occurrence -> spotlight 1, color 1

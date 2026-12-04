@@ -1,9 +1,7 @@
 # hover.nvim integration
 
-You are reading a log. A request id is spotlighted, so every occurrence is
-coloured — but *how many*, and *is there another one below the fold*, is a
-question the colours do not answer. Rest the cursor on it and
-[hover.nvim](https://github.com/WKDSteve/hover.nvim) says.
+With [hover.nvim](https://github.com/WKDSteve/hover.nvim) installed, resting
+the cursor on a spotlighted token shows how many times it occurs in the buffer.
 
 ```
 req-42abc started

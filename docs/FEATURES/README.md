@@ -1,13 +1,12 @@
 # Features
 
-`*` gives you one token and fights your real search. `:match` gives you three
-slots and no management. `matchadd()` is the right primitive but is
-window-local, so a split loses everything.
+Highlights any number of tokens in every window, each in its own color, built
+on `matchadd()`. Neovim's own options are more limited: `*` searches one token
+at a time, `:match` has three slots, and `matchadd()` alone is window-local.
 
-This is that primitive with the bookkeeping done for you. Because it stores
-*patterns* rather than positions, cost is proportional to the window rather
-than to the file — which is what keeps it usable on a log too big to open in
-anything else, and is the decision the rest of the plugin follows from
+spotlight stores *patterns* rather than positions, so the cost depends on the
+size of the window, not of the file. That keeps it usable on very large logs;
+the rest of the design follows from it
 ([why](../architecture.md#why-matchadd-and-not-extmarks)).
 
 | Area | Does |
