@@ -57,7 +57,7 @@ end
 
 --- Project-relative key for `bufnr`'s file, or nil for a buffer with no file on
 --- disk (a scratch buffer, a terminal, the quickfix window). Callers treat nil
---- as "no exception can apply here", which is the honest answer: there is no
+--- as "no exception can apply here", which is the correct answer: there is no
 --- stable identity to hang one on.
 ---@param bufnr integer|nil # Defaults to the current buffer.
 ---@return string|nil

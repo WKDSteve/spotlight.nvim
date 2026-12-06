@@ -8,7 +8,7 @@
 -- marking system.
 --
 -- Every other spec reaches this module through `core.registry`, which only ever
--- drives the happy path. The parts that keep the ledger honest -- the
+-- drives the happy path. The parts that keep the ledger accurate -- the
 -- eligibility gate, the buffer-scoped window check, `reconcile_window`, the
 -- difference between forgetting a closed window and stripping an open one, and
 -- the one path where `matchadd()` itself refuses -- are only reachable directly,

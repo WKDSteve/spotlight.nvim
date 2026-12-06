@@ -218,7 +218,7 @@ It is a rendering flag, not a different spotlight. `Spotlight.Item.pattern`
 stays the token pattern; only the string handed to |matchadd()| is widened
 (`\_^\.\*` ... `\.\*\_$` around it — the `\_` anchors, because plain `^`/`$`
 are special only at the very start and end of a pattern). That split is what
-keeps the rest of the plugin honest: match counts still count occurrences and
+keeps the rest of the plugin accurate: match counts still count occurrences and
 not lines, the quickfix and yank scans still report the token's own column,
 and the occurrence map's earliest-column tie-break still works — a line
 pattern always matches at column 1 and would collapse it.
