@@ -3,7 +3,7 @@
 ---@description
 --- A persistence exception is recorded against the *file path relative to the
 --- project root*, not the buffer number: a buffer number is gone the moment the
---- file is closed, and the whole point of the exception is that it survives
+--- file is closed, and the point of the exception is that it survives
 --- reopening the same file (and, since the store is keyed per project, moving
 --- the checkout to another machine).
 ---

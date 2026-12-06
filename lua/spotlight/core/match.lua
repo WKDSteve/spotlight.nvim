@@ -89,7 +89,7 @@ end
 --- is only meaningful against the buffer it was recorded from — applying it
 --- to a window showing a *different* buffer could, in principle, light up an
 --- unrelated line that happens to share the same shape. Global items carry no
---- such restriction, which is the whole point of them (the same request id
+--- such restriction, which is the point of them (the same request id
 --- lighting up in `worker.log` as in `app.log`).
 ---
 --- Line mode (`item.line`) is applied here and nowhere else: `item.pattern`

@@ -175,7 +175,7 @@ end
 --- spotlights that look identical on screen.
 ---
 --- Buffer-scoped items (see `M.add_at`) are skipped: their identity is
---- position, not text, since the whole point of one is to single out *this*
+--- position, not text, since the point of one is to single out *this*
 --- occurrence from every other one that shares its text.
 ---@param text string
 ---@return Spotlight.Item|nil item, integer|nil index
