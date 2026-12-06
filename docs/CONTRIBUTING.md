@@ -22,7 +22,7 @@ require("spotlight").setup({})
 [lib.nvim](https://github.com/WKDSteve/lib.nvim) has to be on the runtime
 path too. Nothing else — no Treesitter, no LSP, no external binary.
 
-Test against a genuinely large log, not a fixture. The whole point of this
+Test against a genuinely large log, not a fixture. The purpose of this
 plugin is the file that is too big to open in anything else, and a change whose
 cost is proportional to the file rather than to the window will not show up on
 a 200-line sample.

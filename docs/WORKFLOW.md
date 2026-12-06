@@ -36,7 +36,7 @@ actually want to follow one value everywhere it appears, which is the more
 frequent case and the reason it kept `]k`/`[k` navigation, the quickfix
 filter, and persistence all working the way they always have.
 
-A `<leader>sk` spotlight is otherwise a first-class spotlight — same palette,
+A `<leader>sk` spotlight is otherwise a normal spotlight — same palette,
 same list, same `clear` — with two differences worth knowing before you rely
 on it: it does not survive `:qa` (see the persistence note further down), and
 retoggling it removes *that occurrence*, not a second one of the same text
@@ -82,7 +82,7 @@ at, selection or not.
 `<leader>sL` opens the list with a count column — computed, by default,
 against the **current buffer only**. A spotlight active across `app.log`,
 `worker.log`, and `auth.log` shows its count for whichever one you have open
-when you press the key. This is the honest tradeoff behind the whole plugin
+when you press the key. This is the tradeoff behind the whole plugin
 (an O(project) count means scanning every open buffer, and `matchadd()` was
 chosen specifically to avoid O(buffer) work on the hot path) — but it means
 "3" in the list is not "3 total," it's "3 here." Set

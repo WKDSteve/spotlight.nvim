@@ -93,7 +93,7 @@ Implemented as a **rendering flag**, not as a different pattern.
 around the pattern, using the `\_`-prefixed anchors because plain `^`/`$` are
 special only at the very start/end of a pattern and here they sit next to the
 pattern's own `\C\V` prefix. That split is what keeps every other consumer
-honest: the match count still counts occurrences rather than lines, the
+correct: the match count still counts occurrences rather than lines, the
 quickfix and yank scans still report the token's own column, and the
 occurrence map's earliest-column tie-break still works — a line pattern would
 always match at column 1 and collapse it.
