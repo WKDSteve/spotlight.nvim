@@ -762,8 +762,8 @@ that stores them itself; `spotlight.import(items)` clears the active spotlights
 and restores such a list (exclusive, every field re-validated, one
 `SpotlightChanged` with the reasons `clear` + `restore`), returning how many
 came back. Pinned ("this occurrence only") spotlights and those created in a
-file with `persist off` are not exported. casedesk.nvim keeps one such list per
-case.
+file with `persist off` are not exported. A plugin that manages case folders
+keeps one such list per case.
 
                                                        *spotlight-api-origin_path*
 Origin path ~
@@ -773,8 +773,9 @@ Origin path ~
 with forward slashes, resolved against the current project root; nil for a
 missing or empty origin. Nothing is read from disk. The root is asked for on
 every call: after a `:cd` into another repository the same relative origin
-resolves somewhere else (an absolute one does not). casedesk.nvim uses it to
-tell markings from files of a case folder from those of other files.
+resolves somewhere else (an absolute one does not). A plugin that manages case
+folders uses it to tell markings from files of a case folder from those of
+other files.
 
                                                              *spotlight-events*
 Events ~
