@@ -121,4 +121,5 @@ spotlight.nvim is released under the [MIT License](https://opensource.org/licens
 
 - [filetree.nvim](https://github.com/WKDSteve/filetree.nvim): filetree.nvim adds the name of the node under the cursor to the markings of spotlight.nvim (`spotlight.add`). ([picture](assets/graphs/pair/filetree.nvim--spotlight.nvim.png))
 - [mdview.nvim](https://github.com/WKDSteve/mdview.nvim): mdview.nvim keeps its preview in step with spotlight.nvim by listening to its `SpotlightChanged` event (`spotlight.core.events`). ([picture](assets/graphs/pair/mdview.nvim--spotlight.nvim.png))
+- [ui.nvim](https://github.com/WKDSteve/ui.nvim): The right-click menu of ui.nvim shows a Spotlight fly-out with the entries of spotlight.nvim (`spotlight.integrations.menu`) when it is installed. ([picture](assets/graphs/pair/ui.nvim--spotlight.nvim.png))
 <!-- connections:end -->
