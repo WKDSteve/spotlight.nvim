@@ -3,6 +3,7 @@
 return {
   id = "spotlight.list",
   title = "<leader>sL lists the spotlights, choosing one jumps to it",
+  task = "spotlight.nvim/abnahme-spotlight-list-im-echten-chooser-und-farben",
   feature = "spotlight.list",
   sizes = { { rows = 24, cols = 80 } },
   steps = {
@@ -26,6 +27,31 @@ return {
       expect = [[vim.api.nvim_get_current_line():sub(vim.fn.col("."), vim.fn.col(".") + 2) == "foo"]],
       note = "the cursor is on an occurrence of foo",
     },
+    {
+      expect = [[(function()
+        local seen = {}
+        for _, e in ipairs(_G.chooser.items) do
+          local h = e.highlights[1]
+          if h.hl_group ~= e.value.hl or h.col_start ~= 0 or seen[h.hl_group] then
+            return false
+          end
+          seen[h.hl_group] = true
+        end
+        return #_G.chooser.items == 2
+      end)()]],
+      note = "each row's swatch is painted in its spotlight's own group, one group per row",
+    },
+    { lua = [[_G.forget()]] },
+    { keys = ":Spotlight list remove<CR>" },
+    {
+      expect = [[_G.chooser and _G.chooser.title:find("select to remove", 1, true) ~= nil]],
+      note = "the list opens in remove mode",
+    },
+    {
+      lua = [[for _, e in ipairs(_G.chooser.items) do if e.value.text == "bar" then _G.chooser.on_select(e) end end]],
+      note = "choosing bar",
+    },
+    { expect = [[_G.texts() == "foo"]], note = "removes that spotlight" },
   },
-  manual = { "the real chooser (ui.nvim): the float, the swatches and the keys inside it" },
+  manual = { "the real chooser (ui.nvim): the float opens, each row has a swatch in the color of its match, the keys work" },
 }

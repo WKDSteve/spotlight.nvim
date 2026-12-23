@@ -3,6 +3,7 @@
 return {
   id = "spotlight.toggle",
   title = "<leader>sK toggles every occurrence, . repeats it, <leader>sC clears",
+  task = "spotlight.nvim/abnahme-spotlight-list-im-echten-chooser-und-farben",
   feature = "spotlight.toggle",
   sizes = { { rows = 24, cols = 80 } },
   steps = {
@@ -15,6 +16,16 @@ return {
     },
     { keys = "w." },
     { expect = [[_G.texts() == "bar,foo"]], note = ". repeats the toggle on the word now under the cursor" },
+    {
+      expect = [[_G.item("foo").hl ~= _G.item("bar").hl]],
+      note = "each spotlight has a color of its own",
+    },
+    { hl = { text = "foo", group = "Spotlight1" }, note = "foo is drawn in its own group on the screen" },
+    { hl = { row = 1, col = 5, cols = 3, group = "Spotlight2" }, note = "bar is drawn in the next group" },
+    {
+      expect = [[vim.fn.screenattr(1, 4) == vim.fn.screenattr(3, 12)]],
+      note = "the space between the words is drawn like text that is no spotlight",
+    },
     { keys = "\\sK" },
     { expect = [[_G.texts() == "foo"]], note = "the same key on bar takes it off again" },
     { keys = "3G0v2e\\sK" },
@@ -25,5 +36,5 @@ return {
     { keys = "\\sC" },
     { expect = [[_G.texts() == "" and _G.matches() == 0]], note = "<leader>sC clears every spotlight" },
   },
-  judge = { "each spotlight has its own color, the whole occurrence is colored, nothing else" },
+  judge = { "the colors are told apart easily and the text stays readable in them" },
 }
