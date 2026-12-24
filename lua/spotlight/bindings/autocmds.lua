@@ -133,12 +133,11 @@ function M.setup(cfg)
       pattern = "*",
       desc = "spotlight: restore the persisted spotlights",
     })
-    -- Already inside a session (lazy-loaded well after VimEnter): load now, on
-    -- the next tick so setup() has finished wiring everything first.
-    if vim.v.vim_did_enter == 1 then
-      vim.schedule(function()
-        persist.load()
-      end)
+    -- Already inside a session (lazy-loaded well after VimEnter): load now, not
+    -- on a later tick. The key or command that loaded the plugin runs right after
+    -- setup(), and a load after it would replace the spotlight it just made.
+    if vim.v.vim_did_enter == 1 and not persist.is_loaded() then
+      persist.load()
     end
 
     lib.autocmd("VimLeavePre", function()

@@ -297,12 +297,7 @@ function M.run()
   vim.api.nvim_exec_autocmds("VimLeavePre", {})
   t.eq("VimLeavePre: a pending save is flushed", flushes, 1)
 
-  -- The lazy-load branch (`vim.v.vim_did_enter == 1` -> schedule a load right
-  -- away, because VimEnter has already been and gone) cannot be reached from
-  -- this harness: the suite runs from a `-c` command during startup, so the flag
-  -- is still 0. What *is* assertable, and is the half that matters for a normal
-  -- startup, is that setup() then schedules nothing extra -- one load on
-  -- VimEnter, not two.
+  -- During startup setup() schedules nothing extra: one load on VimEnter, not two.
   loads = 0
   t.eq("precondition: this run is still inside startup", vim.v.vim_did_enter, 0)
   autocmds.setup(config.options)
@@ -312,6 +307,65 @@ function M.run()
   t.eq("startup setup: VimEnter is the single load", loads, 1)
 
   persist.load, persist.flush = real_load, real_flush
+
+  -- ---------- lazy-loaded after VimEnter ----------
+  --
+  -- The suite runs during startup, so `vim_did_enter` is stood in for. What a
+  -- plugin manager does on the first key press is setup() and then the key's
+  -- action, without a tick in between: the stored spotlights have to be there by
+  -- then, or their load replaces the one the user just made.
+  local stored = {
+    ["spotlight/state"] = {
+      version = 1,
+      spotlights = { { text = "stored", slot = 1, kind = "literal" } },
+      persist_exceptions = {},
+    },
+  }
+  local store_loads = 0
+  local real_v = vim.v
+  vim.v = setmetatable({ vim_did_enter = 1 }, { __index = real_v, __newindex = real_v })
+  -- A copy of its own: whether the snapshot was loaded is state of the module.
+  local ok_lazy, err_lazy = pcall(t.with_modules, {
+    ["spotlight.persist"] = false,
+    ["spotlight.bindings.autocmds"] = false,
+    ["lib.nvim.store.project"] = {
+      root = function()
+        return "/proj/fake"
+      end,
+      load = function(key)
+        store_loads = store_loads + 1
+        return vim.deepcopy(stored[key])
+      end,
+      save = function() end,
+      clear = function() end,
+    },
+  }, function()
+    package.loaded["spotlight.persist"] = nil
+    package.loaded["spotlight.bindings.autocmds"] = nil
+    local lazy = require("spotlight.bindings.autocmds")
+    local here = t.fixture({ "req=aaa" })
+    registry.clear()
+    lazy.setup(config.options)
+    registry.add({ text = "aaa", kind = "literal" })
+    registry.add_at({ text = "req", kind = "literal" }, { buf = here, row1 = 1, col1 = 1 })
+    vim.wait(100, function()
+      return registry.count() ~= 3
+    end)
+    t.ok("lazy load: the stored spotlight is there", registry.find_by_text("stored") ~= nil)
+    t.ok("lazy load: the one made right after setup() is kept", registry.find_by_text("aaa") ~= nil)
+    t.ok("lazy load: ...and so is a pinned one", registry.find_at(here, 1, 1) ~= nil)
+
+    lazy.setup(config.options)
+    vim.wait(100, function()
+      return registry.count() ~= 3
+    end)
+    t.eq("second setup(): nothing is loaded over the current spotlights", registry.count(), 3)
+    t.eq("second setup(): the snapshot was read once", store_loads, 1)
+  end)
+  vim.v = real_v
+  t.ok("lazy load: no error", ok_lazy, tostring(err_lazy))
+  registry.clear()
+  autocmds.setup(config.options)
 
   -- ---------- what a second full setup() does accumulate ----------
   --

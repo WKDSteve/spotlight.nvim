@@ -141,12 +141,6 @@ branch worth asserting, and `-u NONE` never sources it anyway.
 **`config/DEFAULTS.lua` as a data table.** Its *values* are asserted wherever
 they are the fallback a normalizer reaches for; the table itself carries no logic.
 
-**The lazy-load arm of `bindings/autocmds.lua`** (`vim.v.vim_did_enter == 1` →
-schedule `persist.load()` immediately, because `VimEnter` has already fired). The
-suite runs from a `-c` command during startup, so the flag is still 0 and that
-branch is unreachable from here. Its counterpart — that `setup()` then schedules
-*nothing* extra, so a normal startup loads once and not twice — is asserted.
-
 **What `palette.apply()` looks like.** Its *call count* is asserted (zero during
 a render pass; one per slot on `ColorScheme` and on `OptionSet background`),
 because `nvim_set_hl` forces a full redraw and therefore belongs at
