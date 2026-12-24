@@ -132,6 +132,46 @@ function M.run()
   registry.add({ text = "aaa", kind = "literal" })
   registry.add({ text = "10.0.0.4", kind = "literal" })
 
+  -- ---------- goto_first starts at the top of the buffer ----------
+  registry.clear()
+  local shown_before = vim.api.nvim_get_current_buf()
+  local first_buf = t.fixture({ "foo a", "x", "foo ä foo", "y", "foo" })
+  local foo = registry.add({ text = "foo", kind = "literal" })
+  local single = registry.add_at({ text = "foo", kind = "literal" }, { buf = first_buf, row1 = 3, col1 = 8 })
+  local absent = registry.add({ text = "absent", kind = "literal" })
+  ---@return string
+  local function at()
+    return table.concat(vim.api.nvim_win_get_cursor(0), ":")
+  end
+  vim.api.nvim_win_set_cursor(0, { 1, 0 })
+  t.ok("goto_first: already on it is found as well", nav.goto_first(foo))
+  t.eq("goto_first: ...without moving on", at(), "1:0")
+  for _, from in ipairs({ { 1, 4 }, { 2, 0 }, { 3, 7 }, { 5, 0 } }) do
+    local label = ("goto_first from %d:%d"):format(from[1], from[2])
+    vim.api.nvim_win_set_cursor(0, from)
+    vim.cmd("clearjumps")
+    t.ok(label .. ": found", nav.goto_first(foo))
+    t.eq(label .. ": the first occurrence of all", at(), "1:0")
+    local jumps = vim.fn.getjumplist()[1]
+    -- The jumplist holds lines: a jump within one leaves no entry of its own.
+    t.eq(label .. ": the start is in the jumplist", jumps[1] and jumps[1].lnum, from[1] ~= 1 and from[1] or nil)
+    vim.cmd("normal! ``")
+    t.eq(label .. ": which leads back", at(), table.concat(from, ":"))
+
+    t.ok(label .. ": a toggle_here spotlight is found", nav.goto_first(single))
+    t.eq(label .. ": at its own place, not the first with that text", at(), "3:7")
+  end
+  -- A miss changes nothing.
+  vim.api.nvim_win_set_cursor(0, { 3, 7 })
+  vim.cmd("clearjumps")
+  t.eq("goto_first: no occurrence", nav.goto_first(absent), false)
+  t.eq("goto_first: ...and the cursor stays", at(), "3:7")
+  t.eq("goto_first: ...with nothing in the jumplist", #vim.fn.getjumplist()[1], 0)
+  vim.api.nvim_set_current_buf(shown_before)
+  registry.clear()
+  registry.add({ text = "aaa", kind = "literal" })
+  registry.add({ text = "10.0.0.4", kind = "literal" })
+
   -- ---------- all_scopes forces the session-wide search ----------
   --
   -- `auto` narrowing is right until the moment you want the opposite, and the

@@ -191,17 +191,26 @@ end
 
 --- Move the cursor to the first occurrence of one specific spotlight, from the
 --- top of the buffer. Used by the list, where "jump to this entry" means "show
---- me where it is", not "continue from here".
+--- me where it is", not "continue from here". The jump starts in the jumplist,
+--- like any other, so `''` and `<C-o>` lead back.
 ---@param item Spotlight.Item
 ---@return boolean moved
 function M.goto_first(item)
   if not belongs_here(item) then
     return false
   end
-  local ok, lnum = pcall(vim.fn.search, item.pattern, "sw")
-  if not ok or type(lnum) ~= "number" or lnum == 0 then
+  -- Looked up from the first byte of the buffer (`c`: a match right there counts),
+  -- with the view put back, so that a miss leaves everything as it was and the
+  -- jumplist gets the place the user is at.
+  local view = vim.fn.winsaveview()
+  vim.fn.cursor(1, 1)
+  local ok, pos = pcall(vim.fn.searchpos, item.pattern, "cnW")
+  vim.fn.winrestview(view)
+  if not ok or type(pos) ~= "table" or pos[1] == 0 then
     return false
   end
+  vim.cmd("normal! m'")
+  vim.fn.cursor(pos[1], pos[2])
   if config.get("nav.center") then
     vim.cmd("normal! zz")
   end
