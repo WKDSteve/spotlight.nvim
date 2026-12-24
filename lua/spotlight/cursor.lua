@@ -193,6 +193,10 @@ end
 --- extended over that whole character, composing marks included: half a
 --- codepoint is a pattern that can never match.
 ---
+--- With 'selection' set to "exclusive" the character at the end column is not
+--- part of the selection -- unless both ends are the same: Vim then still
+--- operates on that one character.
+---
 --- A column past the line's last byte (`v$`, or `MAXCOL`) ends at the line's end.
 ---@param line string
 ---@param c1 integer
@@ -200,7 +204,12 @@ end
 ---@return string text, integer start_col1
 function M.span(line, c1, c2)
   local scol, ecol = math.min(c1, c2), math.max(c1, c2)
-  local last = ecol + #vim.fn.strpart(line, ecol - 1, 1, true) - 1
+  local last
+  if vim.o.selection == "exclusive" and scol ~= ecol then
+    last = ecol - 1
+  else
+    last = ecol + #vim.fn.strpart(line, ecol - 1, 1, true) - 1
+  end
   return line:sub(scol, last), scol
 end
 

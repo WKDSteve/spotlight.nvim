@@ -271,6 +271,43 @@ function M.run()
   t.eq("selection: a run ending on an ASCII byte is exact", sel_ok and sel_ok.text, "Ärger")
   vim.cmd("normal! " .. vim.keycode("<Esc>"))
 
+  -- ---------- 'selection' = "exclusive" ----------
+  -- The end column is then one past the selection. `y` is the reference: the
+  -- spotlight has to be on what Vim itself takes for the selected text.
+  local reg_before = vim.fn.getreg('"')
+  vim.api.nvim_buf_set_lines(bufnr, 4, -1, false, { "abc def Ägäß end" })
+  for _, mode in ipairs({ "inclusive", "exclusive", "old" }) do
+    vim.o.selection = mode
+    local block = vim.keycode("<C-v>")
+    for _, keys in ipairs({
+      "0v",
+      "0v2l",
+      "0ve",
+      "03lv2h",
+      "0v2lo",
+      "08lv3l",
+      "$v",
+      "$v2h",
+      "0v$",
+      "0" .. block .. "2l",
+      "08l" .. block .. "2l",
+    }) do
+      vim.api.nvim_win_set_cursor(0, { 5, 0 })
+      vim.cmd("normal! " .. keys .. "y")
+      local want = vim.fn.getreg('"'):gsub("\n$", "")
+      t.eq(("selection=%s: %q takes what y takes"):format(mode, vim.fn.keytrans(keys)), selected(5, 0, keys), want)
+      if not keys:find(block, 1, true) then
+        registry.clear()
+        vim.cmd("'<,'>Spotlight toggle")
+        local item = registry.all()[1]
+        t.eq(("selection=%s: %q the same as a range"):format(mode, keys), item and item.text, want)
+      end
+    end
+  end
+  vim.o.selection = "inclusive"
+  vim.fn.setreg('"', reg_before)
+  vim.api.nvim_buf_set_lines(bufnr, 4, -1, false, {})
+
   -- ---------- the same through the Ex route ----------
   -- `bindings/usrcmds.range_text` reads composer's `ctx.range.col1/col2`, which
   -- come off the `'<`/`'>` marks -- `'>` is the first byte of the last
