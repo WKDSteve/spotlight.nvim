@@ -55,6 +55,11 @@ local exceptions = {}
 ---@type { call: fun(), cancel: fun() }|nil
 local saver = nil
 
+--- Whether something changed in this session that is not on disk yet. Only then
+--- does the exit write: another instance may have saved since this one started,
+--- and an unchanged one has nothing to say about that file.
+local dirty = false
+
 --- Whether `M.load` has run in this session.
 local loaded = false
 
@@ -125,6 +130,7 @@ function M.save_now()
     if type(s.clear) == "function" then
       pcall(s.clear, STORE_KEY)
     end
+    dirty = false
     return true, nil
   end
 
@@ -134,16 +140,21 @@ function M.save_now()
     spotlights = kept,
     persist_exceptions = exceptions,
   }
-  local ok, err = pcall(s.save, STORE_KEY, snapshot)
-  if not ok then
-    return false, tostring(err)
+  -- The store answers `false, err` for a write that failed; it does not raise.
+  local ok, saved, err = pcall(s.save, STORE_KEY, snapshot)
+  if not ok or saved == false then
+    -- Still unsaved, so the exit tries once more.
+    dirty = true
+    return false, tostring(ok and err or saved)
   end
+  dirty = false
   return true, nil
 end
 
 --- Queue a debounced save. Called on every registry change.
 ---@return nil
 function M.save()
+  dirty = true
   if config.get("persist.enable") ~= true then
     return
   end
@@ -250,14 +261,14 @@ function M.setup()
 end
 
 --- Flush a pending save. For `VimLeavePre`, where the debounce timer will never
---- get to fire.
+--- get to fire. Writes nothing when nothing is pending (see `dirty`).
 ---@return nil
 function M.flush()
   if saver then
     saver.cancel()
     saver = nil
   end
-  if config.get("persist.enable") == true then
+  if dirty and config.get("persist.enable") == true then
     M.save_now()
   end
 end
