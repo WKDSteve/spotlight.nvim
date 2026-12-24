@@ -17,6 +17,7 @@
 --- `spotlight.M.toggle_here`), range-aware on the same terms.
 
 local composer = require("lib.nvim.bindings.usercmd.composer")
+local cursor = require("spotlight.cursor")
 
 local M = {}
 
@@ -53,11 +54,7 @@ local function range_text(r)
   if type(c1) ~= "number" or type(c2) ~= "number" or c1 <= 0 then
     return nil, "no character-wise selection to read"
   end
-  local scol, ecol = c1, c2
-  if scol > ecol then
-    scol, ecol = ecol, scol
-  end
-  local text = line:sub(scol, math.min(ecol, #line))
+  local text, scol = cursor.span(line, c1, c2)
   if text == "" then
     return nil, "empty selection"
   end
