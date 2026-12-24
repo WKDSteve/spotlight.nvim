@@ -40,8 +40,9 @@ local store = {
 
 ---@internal
 --- Start an instance: its own modules, the snapshot loaded, changes subscribed.
+---@param before? fun(registry: table, persist: table) # Runs before the load, like code in the init file.
 ---@return table # add, remove, clear, quit, and the modules `registry` and `persist`.
-local function start()
+local function start(before)
   local saved = {}
   for _, name in ipairs(OWN) do
     saved[name] = package.loaded[name]
@@ -52,6 +53,9 @@ local function start()
     package.loaded[name] = saved[name]
   end
   persist.setup()
+  if before then
+    before(registry, persist)
+  end
   persist.load()
   return {
     registry = registry,
@@ -159,6 +163,86 @@ local function cases()
     start().quit()
     t.eq("excepted file: a clean file is not written again", writes, 0)
   end
+
+  -- ---------- set before the load ----------
+  --
+  -- `require("spotlight").add()` in the init file runs before VimEnter loads the
+  -- snapshot. It stays, the stored ones join it, and nobody's entry is lost.
+  local pin_buf = t.fixture({ "early" })
+  local function set_early(registry)
+    registry.add({ text = "early", kind = "literal" }, { origin = false })
+  end
+  ---@param instance table
+  ---@return string
+  local function active(instance)
+    local texts = {}
+    for _, item in ipairs(instance.registry.all()) do
+      texts[#texts + 1] = item.text .. (item.scope == "buffer" and "(here)" or "")
+    end
+    table.sort(texts)
+    return table.concat(texts, ",")
+  end
+
+  for _, early_save in ipairs({ false, true }) do
+    local label = early_save and "before the load, saved early: " or "before the load: "
+    project_with("one", "two")
+    local init = start(function(registry, persist)
+      set_early(registry)
+      registry.add_at({ text = "early", kind = "literal" }, { buf = pin_buf, row1 = 1, col1 = 1 })
+      if early_save then
+        persist.save_now()
+      end
+    end)
+    t.eq(label .. "the early ones stay, the stored ones join", active(init), "early,early(here),one,two")
+    local slots = {}
+    for _, item in ipairs(init.registry.all()) do
+      slots[item.slot] = (slots[item.slot] or 0) + 1
+    end
+    t.eq(label .. "each has a color of its own", vim.tbl_count(slots), 4)
+    t.eq(label .. "a stored one keeps its color", init.registry.find_by_text("one").slot, 1)
+    local drawn = 0
+    for _, m in ipairs(vim.fn.getmatches()) do
+      drawn = drawn + ((m.pattern:find("early", 1, true) and m.group == init.registry.all()[4].hl) and 1 or 0)
+    end
+    t.ok(label .. "an early one is drawn in the color it has now", drawn >= 1)
+    local other = start()
+    other.add("from-other")
+    other.quit()
+    init.quit()
+    t.eq(label .. "quitting adds it and keeps the other instance's", stored(), "early,from-other,one,two")
+
+    -- The same text is in the file, with a lock and a color another instance gave it.
+    project_with("one", "early")
+    local owner = start()
+    owner.registry.set_locked(owner.registry.find_by_text("early").id, true)
+    owner.quit()
+    local file = vim.deepcopy(disk[KEY])
+    init = start(function(registry, persist)
+      registry.add({ text = "early", kind = "word" }, { origin = false })
+      if early_save then
+        persist.save_now()
+      end
+    end)
+    t.eq(label .. "the same text is there once", active(init), "early,one")
+    t.eq(label .. "and as it was just set", init.registry.find_by_text("early").kind, "word")
+    init.quit()
+    t.ok(label .. "the entry in the file is as the other instance left it", vim.deep_equal(disk[KEY], file))
+    init.registry.set_line(init.registry.find_by_text("early").id, true)
+    init.quit()
+    t.eq(label .. "a later change of it is saved", disk[KEY].spotlights[2].line, true)
+    init.remove("early")
+    init.quit()
+    t.eq(label .. "and so is its removal", stored(), "one")
+  end
+
+  -- match.max: the early one has its place, the file keeps what did not fit.
+  project_with("one", "two")
+  config.setup({ persist = { enable = true, default = true }, match = { max = 2 } })
+  local full = start(set_early)
+  t.eq("before the load: match.max holds", active(full), "early,one")
+  full.quit()
+  t.eq("before the load: what did not fit stays in the file", stored(), "early,one,two")
+  config.setup({ persist = { enable = true, default = true } })
 
   -- ---------- both changed: nobody's change is lost, in either order ----------
   for _, order in ipairs({ "a first", "b first" }) do

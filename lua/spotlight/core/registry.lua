@@ -486,9 +486,17 @@ end
 --- rules that were themselves only just loaded). The `SpotlightChanged` event
 --- is a different audience and does fire: whoever mirrors the spotlights
 --- elsewhere has to learn that a set switch or a session restore replaced them.
+---
+--- With `opts.keep` the current spotlights stay and the stored ones join them,
+--- for the load at startup: `add()` may have run before it. A current spotlight
+--- wins over a stored one of the same text and counts toward `match.max` first.
+--- It gives up a palette slot that a stored one comes back with, as long as
+--- another is free, so that the two do not look alike.
 ---@param stored Spotlight.StoredItem[]
+---@param opts? { keep?: boolean }
 ---@return integer restored
-function M.restore(stored)
+function M.restore(stored, opts)
+  local kept = opts and opts.keep and items or {}
   match.clear()
   items = {}
   palette.reset()
@@ -496,6 +504,11 @@ function M.restore(stored)
   local max = config.get("match.max")
   local max_len = config.get("match.max_text_len")
   local seen = {}
+  for _, item in ipairs(kept) do
+    if item.scope ~= "buffer" then
+      seen[item.text] = true
+    end
+  end
   for _, s in ipairs(stored) do
     -- Every field is re-validated, not trusted. The snapshot is a JSON file in
     -- the cache directory: writable by anything running as this user, and
@@ -509,7 +522,7 @@ function M.restore(stored)
       and s.text ~= ""
       and #s.text <= max_len
       and not seen[s.text]
-      and #items < max
+      and #items + #kept < max
     then
       seen[s.text] = true
       local slot = palette.clamp(s.slot)
@@ -534,9 +547,21 @@ function M.restore(stored)
       }
     end
   end
+  local restored = #items
+  for _, item in ipairs(kept) do
+    local used = used_slots()
+    if used[item.slot] and not item.locked then
+      local slot = palette.next_slot(used, locked_slots())
+      if not used[slot] then
+        item.slot = slot
+        item.hl = palette.group(slot)
+      end
+    end
+    items[#items + 1] = item
+  end
   match.apply_all(items, config.get("match.priority"))
   events.changed("restore", true)
-  return #items
+  return restored
 end
 
 --- Serialize the current list for persistence. `kind` is the item's own, not
