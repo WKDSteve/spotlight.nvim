@@ -487,9 +487,9 @@ end
 ---@param name string
 ---@return boolean ok
 function M.sets_delete(name)
-  local ok = sets.delete(name)
+  local ok, err = sets.delete(name)
   if not ok then
-    report(("no such set: %s"):format(tostring(name)), vim.log.levels.WARN)
+    report(err or "could not delete the set", vim.log.levels.WARN)
     return false
   end
   report(("deleted set: %s"):format(name))
