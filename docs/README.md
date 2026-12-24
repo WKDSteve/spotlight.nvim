@@ -41,6 +41,7 @@ is the short version of all of it.
 | Page | Answers |
 | --- | --- |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Ground rules, project layout, and the steps for adding an action — including the three ways every action has to be reachable |
+| [GLOSSARY.md](GLOSSARY.md) | What the terms used here mean, with references |
 
 ## Also in the repository
 
