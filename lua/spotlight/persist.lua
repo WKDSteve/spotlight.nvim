@@ -34,6 +34,14 @@
 --- The exception list itself is always persisted, even for excluded files.
 --- Otherwise `:Spotlight persist off` would not survive a restart, which would
 --- make the setting pointless.
+---
+--- ## Several instances on one project
+---
+--- They share the file, and none of them sees the others' spotlights while it
+--- runs. A save therefore does not write the own list over the file: it reads the
+--- file again and applies only what changed *here* since the last load or save
+--- (`merged_items`). Whatever another instance added or removed in between stays, in
+--- whichever order they quit. For a spotlight changed in both, the last save wins.
 
 require("spotlight.@types")
 
@@ -54,6 +62,12 @@ local exceptions = {}
 
 ---@type { call: fun(), cancel: fun() }|nil
 local saver = nil
+
+--- This instance's own part of the file as of its last load or save, the base
+--- against which `merged_items` tells its changes from those of other instances. Kept
+--- per project root: after a `:cd` into another project all of it is new there.
+---@type { root: string|nil, items: table<string, Spotlight.StoredItem>, exceptions: table<string, boolean> }
+local synced = { root = nil, items = {}, exceptions = {} }
 
 --- Whether something changed in this session that is not on disk yet. Only then
 --- does the exit write: another instance may have saved since this one started,
@@ -100,6 +114,87 @@ function M.exceptions()
   return exceptions
 end
 
+---@internal
+--- The well-formed entries of a stored exception table.
+---@param stored any
+---@return table<string, boolean>
+local function valid_exceptions(stored)
+  local out = {}
+  for key, value in pairs(type(stored) == "table" and stored or {}) do
+    if type(key) == "string" and type(value) == "boolean" then
+      out[key] = value
+    end
+  end
+  return out
+end
+
+---@internal
+--- The active spotlights that may be persisted, in order and by text.
+---@return Spotlight.StoredItem[] list, table<string, Spotlight.StoredItem> by_text, string[] dropped
+local function own_items()
+  local list, by_text, dropped = {}, {}, {}
+  for _, item in ipairs(registry.snapshot()) do
+    if M.persists(item.origin) then
+      list[#list + 1] = item
+      by_text[item.text] = item
+    else
+      dropped[#dropped + 1] = item.text
+    end
+  end
+  return list, by_text, dropped
+end
+
+---@internal
+--- The stored exceptions with this instance's changes applied.
+---@param stored table<string, boolean>
+---@return table<string, boolean>
+local function merged_exceptions(stored)
+  local out = vim.deepcopy(stored)
+  for key, value in pairs(exceptions) do
+    if synced.exceptions[key] ~= value then
+      out[key] = value
+    end
+  end
+  for key in pairs(synced.exceptions) do
+    if exceptions[key] == nil then
+      out[key] = nil
+    end
+  end
+  return out
+end
+
+---@internal
+--- The stored spotlights with this instance's changes applied: what it added or
+--- changed since `synced` is written, what it removed goes, the rest stays as it
+--- is in the file.
+---@param stored any[]
+---@param list Spotlight.StoredItem[]
+---@param by_text table<string, Spotlight.StoredItem>
+---@return Spotlight.StoredItem[]
+local function merged_items(stored, list, by_text)
+  local function changed(text)
+    return not vim.deep_equal(by_text[text], synced.items[text])
+  end
+  local out, seen = {}, {}
+  for _, item in ipairs(stored) do
+    local text = type(item) == "table" and item.text
+    if type(text) == "string" and not seen[text] and M.persists(item.origin) then
+      seen[text] = true
+      if changed(text) then
+        out[#out + 1] = by_text[text]
+      else
+        out[#out + 1] = item
+      end
+    end
+  end
+  for _, item in ipairs(list) do
+    if not seen[item.text] and changed(item.text) then
+      out[#out + 1] = item
+    end
+  end
+  return out
+end
+
 --- Write the snapshot now, bypassing the debounce.
 ---@return boolean ok, string|nil err
 function M.save_now()
@@ -111,13 +206,22 @@ function M.save_now()
     return false, "lib.nvim.store.project unavailable"
   end
 
-  local kept, dropped = {}, {}
-  for _, item in ipairs(registry.snapshot()) do
-    if M.persists(item.origin) then
-      kept[#kept + 1] = item
-    else
-      dropped[#dropped + 1] = item.text
-    end
+  local root = path.root()
+  if synced.root ~= root then
+    synced = { root = root, items = {}, exceptions = {} }
+  end
+  local read, stored = pcall(s.load, STORE_KEY)
+  stored = read and type(stored) == "table" and stored or nil
+
+  -- The exceptions first: they decide which spotlights may be written, and one
+  -- set in another instance ("do not write tokens from this file") counts here.
+  if stored then
+    exceptions = merged_exceptions(valid_exceptions(stored.persist_exceptions))
+  end
+  local kept, by_text, dropped = own_items()
+  -- Without a file (none yet, cleared, unreadable) the own list is all there is.
+  if stored and type(stored.spotlights) == "table" then
+    kept = merged_items(stored.spotlights, kept, by_text)
   end
   -- What the exception model actually did, which is the part users report as
   -- "my spotlights did not come back".
@@ -131,6 +235,7 @@ function M.save_now()
       pcall(s.clear, STORE_KEY)
     end
     dirty = false
+    synced = { root = root, items = {}, exceptions = {} }
     return true, nil
   end
 
@@ -148,6 +253,7 @@ function M.save_now()
     return false, tostring(ok and err or saved)
   end
   dirty = false
+  synced = { root = root, items = by_text, exceptions = vim.deepcopy(exceptions) }
   return true, nil
 end
 
@@ -185,6 +291,7 @@ function M.load()
     return 0
   end
   loaded = true
+  synced = { root = path.root(), items = {}, exceptions = {} }
   local s = store()
   if not s then
     return 0
@@ -204,12 +311,8 @@ function M.load()
   end
 
   if type(data.persist_exceptions) == "table" then
-    exceptions = {}
-    for key, value in pairs(data.persist_exceptions) do
-      if type(key) == "string" and type(value) == "boolean" then
-        exceptions[key] = value
-      end
-    end
+    exceptions = valid_exceptions(data.persist_exceptions)
+    synced.exceptions = vim.deepcopy(exceptions)
   end
 
   if type(data.spotlights) ~= "table" then
@@ -225,6 +328,7 @@ function M.load()
     end
   end
   local restored = registry.restore(allowed)
+  synced.items = select(2, own_items())
   lib.debug("persist: loaded", {
     root = path.root(),
     stored = #data.spotlights,
