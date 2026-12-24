@@ -106,16 +106,20 @@ local function invalidate()
 end
 
 ---@internal
---- Write `cache` to disk synchronously.
+--- Write `cache` to disk synchronously. After a failed write the cache is
+--- dropped: it holds a change that is not in the file, and `names`/`switch` must
+--- not offer a set that is gone with the session.
 ---@return boolean ok, string|nil err
 local function save_cache()
   local s = store()
   if not s then
     return false, "lib.nvim.store.project unavailable"
   end
-  local ok, err = pcall(s.save, STORE_KEY, { version = VERSION, sets = loaded() })
-  if not ok then
-    return false, tostring(err)
+  -- The store answers `false, err` for a write that failed; it does not raise.
+  local ok, saved, err = pcall(s.save, STORE_KEY, { version = VERSION, sets = loaded() })
+  if not ok or saved == false then
+    invalidate()
+    return false, ("could not write the sets: %s"):format(tostring(ok and err or saved))
   end
   return true, nil
 end
@@ -222,16 +226,15 @@ end
 
 --- Delete the named set. Never touches the active registry.
 ---@param name string
----@return boolean ok
+---@return boolean ok, string|nil err
 function M.delete(name)
   invalidate()
   local c = loaded()
   if not c[name] then
-    return false
+    return false, ("no such set: %s"):format(tostring(name))
   end
   c[name] = nil
-  save_cache()
-  return true
+  return save_cache()
 end
 
 return M

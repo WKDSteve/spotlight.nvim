@@ -184,6 +184,48 @@ function M.run()
     end)
     package.loaded["spotlight.sets"] = saved_sets_module
   end
+  -- ---------- a write the store refuses is no success ----------
+  --
+  -- The real store answers `false, err` (a full disk, no permission), it does not
+  -- raise. "saved set" would then be about a set that is gone with the session.
+  for how, refuse in pairs({
+    refused = function()
+      return false, "write failed: disk full"
+    end,
+    raised = function()
+      error("write failed: disk full")
+    end,
+  }) do
+    local writable = { save = refuse }
+    writable.load = function()
+      return { version = 1, sets = { kept = { { text = "one", slot = 1, kind = "literal" } } } }
+    end
+    t.with_modules({ [STORE_MOD] = writable }, function()
+      -- The facade holds the module itself, so its cache is refreshed through it.
+      local said = t.notifications(function()
+        t.eq(("sets/save, %s: reported as a failure"):format(how), api.sets_save("fresh"), false)
+      end)
+      t.eq(("sets/save, %s: one message"):format(how), #said, 1)
+      t.contains(("sets/save, %s: with the reason"):format(how), said[1] and said[1].msg, "disk full")
+      t.eq(("sets/save, %s: as a warning"):format(how), said[1] and said[1].level, vim.log.levels.WARN)
+      t.eq(("sets/save, %s: the set is not listed"):format(how), table.concat(sets.names(), ","), "kept")
+
+      said = t.notifications(function()
+        t.eq(("sets/delete, %s: reported as a failure"):format(how), api.sets_delete("kept"), false)
+      end)
+      t.eq(("sets/delete, %s: one message"):format(how), #said, 1)
+      t.contains(("sets/delete, %s: with the reason"):format(how), said[1] and said[1].msg, "disk full")
+      t.eq(("sets/delete, %s: the set is still listed"):format(how), table.concat(sets.names(), ","), "kept")
+
+      said = t.notifications(function()
+        api.sets_delete("nobody")
+      end)
+      t.eq(("sets/delete, %s: an unknown name is still named"):format(how), said[1] and said[1].msg, "no such set: nobody")
+    end)
+  end
+  -- Back to the real store: drop what was read from the double.
+  sets.delete("no-such-set")
+
   -- The quiet case stays quiet: no sets file at all is not an error.
   do
     local saved_sets_module = package.loaded["spotlight.sets"]
