@@ -117,6 +117,18 @@ function M.run()
   t.eq("api/lock_toggle: with no text, resolves the cursor token", api.lock_toggle(nil), true)
   t.eq("api/lock_toggle: cursor-resolved toggle locked it", registry.get(api_item.id).locked, true)
 
+  -- A refusal names the token the cursor is on, not the argument left out.
+  t.ok("cursor on bbb", t.cursor_on(1, "bbb"))
+  for name, toggle in pairs({ lock_toggle = api.lock_toggle, line_toggle = api.line_toggle }) do
+    for _, arg in ipairs({ false, "" }) do
+      local said = t.notifications(function()
+        t.eq(("api/%s: an unmarked cursor token is refused"):format(name), toggle(arg or nil), false)
+      end)
+      t.eq(("api/%s: with one message"):format(name), #said, 1)
+      t.eq(("api/%s: that names the token"):format(name), said[1] and said[1].msg, "no spotlight for: bbb")
+    end
+  end
+
   vim.cmd("Spotlight lock aaa")
   t.eq("cmd/lock: toggles via :Spotlight lock {text}", registry.get(api_item.id).locked, nil)
 
