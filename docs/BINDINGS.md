@@ -163,6 +163,10 @@ group yourself would be overwritten by the next `ColorScheme`.
 Each sets both `bg` **and** `fg` (plus `bold`, per `palette.bold`), so contrast
 is guaranteed in either theme rather than inherited from the colorscheme.
 
+The swatches of the list use `Spotlight1Solid` … `Spotlight8Solid`: the same
+colors with `nocombine`, copied from the groups above when the list opens, so
+the highlight of the current row does not mix into them.
+
 ## Facade actions
 
 Every action is also a plain Lua function, for binding your own keys with

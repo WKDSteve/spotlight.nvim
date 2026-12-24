@@ -140,7 +140,15 @@ function M.run()
   t.eq("open: on the first line", hl.line, 0)
   t.eq("open: starting at column 0", hl.col_start, 0)
   t.eq("open: ending after the swatch's bytes", hl.col_end, #config.get("list.swatch"))
-  t.eq("open: in the spotlight's own palette group", hl.hl_group, registry.all()[1].hl)
+  -- A group of its own with the same colors: the current row of the chooser is
+  -- `PmenuSel`, `reverse` in the default colorscheme, and a group that lets the
+  -- row combine with it would come out with its colors swapped.
+  local own = vim.api.nvim_get_hl(0, { name = registry.all()[1].hl, link = false })
+  local drawn = vim.api.nvim_get_hl(0, { name = hl.hl_group, link = false })
+  t.ok("open: the spotlight's own group has a background to show", own.bg ~= nil)
+  t.eq("open: the swatch has the background of the spotlight's own group", drawn.bg, own.bg)
+  t.eq("open: and its foreground", drawn.fg, own.fg)
+  t.eq("open: and takes no style from the row it lies on", drawn.nocombine, true)
   t.contains("open: the default title is the jump one", opts.title, "select to jump")
 
   -- A wider swatch moves the span with it, which is the only thing tying the two

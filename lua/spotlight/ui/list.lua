@@ -22,6 +22,7 @@ local config = require("spotlight.config")
 local count = require("spotlight.core.count")
 local lib = require("spotlight.util.lib")
 local nav = require("spotlight.nav")
+local palette = require("spotlight.core.palette")
 local registry = require("spotlight.core.registry")
 
 local M = {}
@@ -55,7 +56,7 @@ local function row(item, n, swatch, partial)
       -- Only the swatch is colored; coloring the pattern text too would make a
       -- light-background slot's own foreground fight the chooser's selection
       -- highlight on the active row.
-      { line = 0, col_start = 0, col_end = #swatch, hl_group = item.hl },
+      { line = 0, col_start = 0, col_end = #swatch, hl_group = palette.solid_group(item.hl) },
     },
   }
 end
