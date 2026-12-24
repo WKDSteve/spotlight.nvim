@@ -124,6 +124,45 @@ function M.run()
   local qflist_fa = vim.fn.getqflist()
   t.eq("qf.fill_all: the single entry is in the pinned buffer", qflist_fa[1] and qflist_fa[1].bufnr, bufF)
 
+  -- ---------- a pinned item whose text is gone is no match any more ----------
+  --
+  -- The pin stays where it was made; `matchadd()` draws nothing once the text at
+  -- that place has changed. Count, quickfix, yank and map have to agree with it.
+  local bufGone = real_buffer({ "a Error here", "tail" })
+  vim.api.nvim_set_current_buf(bufGone)
+  registry.clear()
+  local moved = registry.add_at({ text = "Error", kind = "literal" }, { buf = bufGone, row1 = 1, col1 = 3 })
+  ---@param label string
+  ---@param want integer
+  local function everywhere(label, want)
+    t.eq(label .. ": count", (count.count(bufGone, moved, 1000)), want)
+    t.eq(label .. ": as many as search() finds", vim.fn.search(moved.pattern, "cnw") > 0 and 1 or 0, want)
+    t.eq(label .. ": qf", (qf.fill(nil)), want)
+    t.eq(label .. ": qf all", (qf.fill_all(moved)), want)
+    t.eq(label .. ": yank", (require("spotlight.yank").yank(nil)), want)
+    t.eq(label .. ": map", (require("spotlight.map").show(nil)), want)
+  end
+  local reg_before = vim.fn.getreg('"')
+  everywhere("pin/there", 1)
+  vim.api.nvim_buf_set_lines(bufGone, 0, 1, false, { "ab Error here" })
+  everywhere("pin/text moved by one column", 0)
+  vim.api.nvim_buf_set_lines(bufGone, 0, 1, false, { "a" })
+  everywhere("pin/line shorter than the column", 0)
+  vim.api.nvim_buf_set_lines(bufGone, 0, 1, false, { "a error here" })
+  everywhere("pin/other case", 0)
+  config.setup({ match = { ignore_case = true } })
+  registry.rebuild()
+  everywhere("pin/other case with ignore_case", 1)
+  config.setup()
+  registry.rebuild()
+  vim.api.nvim_buf_set_lines(bufGone, 0, 1, false, { "a Errors here" })
+  everywhere("pin/text back, inside a longer word", 1)
+  vim.api.nvim_buf_set_lines(bufGone, 0, -1, false, { "" })
+  everywhere("pin/buffer emptied", 0)
+  vim.fn.setreg('"', reg_before)
+  vim.cmd("cclose")
+  registry.clear()
+
   -- ---------- map's own scan shares the defect, so it shares the fix ----------
   -- `matching_lines_by_item` was added after this bug was first found, and
   -- reached for `vim.regex` the same way: without the pinned branch the sign
@@ -155,7 +194,7 @@ function M.run()
 
   registry.clear()
   vim.api.nvim_set_current_buf(bufA)
-  for _, b in ipairs({ bufA, bufB, bufC, bufD, bufE, bufF, bufG, bufH, bufI }) do
+  for _, b in ipairs({ bufA, bufB, bufC, bufD, bufE, bufF, bufG, bufGone, bufH, bufI }) do
     if vim.api.nvim_buf_is_valid(b) then
       vim.cmd("bwipeout! " .. b)
     end
