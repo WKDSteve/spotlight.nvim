@@ -154,8 +154,9 @@ function M.check()
     info("debug: off (set `debug = true` to log the resolver, ledger, persistence and nav decisions)")
   end
 
+  -- `keymaps = false` is the documented shorthand for "bind nothing".
   local keymaps = config.get("keymaps")
-  if keymaps.preset then
+  if type(keymaps) == "table" and keymaps.preset then
     local bound = {}
     for _, name in ipairs({ "toggle_here", "toggle", "list", "clear", "quickfix", "line", "next", "prev" }) do
       if type(keymaps[name]) == "string" and keymaps[name] ~= "" then
