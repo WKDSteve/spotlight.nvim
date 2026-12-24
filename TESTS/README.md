@@ -159,20 +159,7 @@ Each is marked with a `BUG:` assertion at the site, with the reasoning and the
 suggested fix in a comment above it. They are pinned rather than fixed because
 each one changes user-visible behaviour.
 
-1. **A charwise Visual selection ending on a multibyte character is cut in
-   half** (`multibyte_spec.lua`). `cursor.selection` slices the line with
-   `col('v')` .. `col('.')`, and `col('.')` is the *first* byte of the character
-   under the cursor, not its last — so selecting a single `Ä` / `日` / `🚀`
-   yields one byte. Nothing refuses the result: the registry accepts it,
-   `matchadd()` accepts the pattern, the user is told "spotlight 1: …" — and
-   nothing ever lights up, because no engine can match half a codepoint.
-   Distinct glyphs that share a lead byte also collapse onto one spotlight text,
-   so the second is refused as a duplicate of the first.
-   `bindings/usrcmds.range_text` reads `'>` and has the same defect, so
-   `:'<,'>Spotlight toggle` and `:'<,'>Spotlight here` are affected too. Fix:
-   extend the end column to the end of its character (`vim.str_utf_end`) in both
-   places.
-4. **The merged options table shares its sub-tables with `DEFAULTS`**
+1. **The merged options table shares its sub-tables with `DEFAULTS`**
    (`config_edge_spec.lua`), although `DEFAULTS.lua` says "Never mutate it at
    runtime". `config.options.match` *is* `DEFAULTS.match`, down to the individual
    palette entries, and the normalizers' fallback branches hand out
@@ -180,7 +167,7 @@ each one changes user-visible behaviour.
    writes to one today — that is asserted, so a change which starts to is caught
    — but `config.options` and `config.get` are public. Fix: merge onto
    `vim.deepcopy(DEFAULTS)`.
-5. **`integrations/menu.lua` puts padding in the label** where
+2. **`integrations/menu.lua` puts padding in the label** where
    `ui.contextmenu.entry`'s own documentation says a leading glyph belongs in
    `opts.icon` and "never in `label`" (`menu_spec.lua`). Every spotlight entry
    therefore indents one column past every other entry in a composed menu, and

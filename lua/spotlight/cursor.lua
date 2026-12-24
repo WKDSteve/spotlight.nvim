@@ -187,6 +187,23 @@ function M.token(bufnr)
   return nil
 end
 
+--- The text a charwise selection between two byte columns covers, both 1-based
+--- and in either order, as `col("v")`/`col(".")` or the `'<`/`'>` marks give
+--- them. Such a column is the *first* byte of its character, so the end is
+--- extended over that whole character, composing marks included: half a
+--- codepoint is a pattern that can never match.
+---
+--- A column past the line's last byte (`v$`, or `MAXCOL`) ends at the line's end.
+---@param line string
+---@param c1 integer
+---@param c2 integer
+---@return string text, integer start_col1
+function M.span(line, c1, c2)
+  local scol, ecol = math.min(c1, c2), math.max(c1, c2)
+  local last = ecol + #vim.fn.strpart(line, ecol - 1, 1, true) - 1
+  return line:sub(scol, last), scol
+end
+
 --- Resolve the current visual selection as a literal token.
 ---
 --- Must run while Visual mode is still active — `'<`/`'>` are only written when
@@ -213,14 +230,8 @@ function M.selection()
     return nil, "select characters, not whole lines, to spotlight them"
   end
 
-  local scol, ecol = col_v, col_c
-  if scol > ecol then
-    scol, ecol = ecol, scol
-  end
   local line = vim.api.nvim_buf_get_lines(0, row_c - 1, row_c, false)[1] or ""
-  -- `col()` is a 1-based byte column and 'selection' can put the end one past
-  -- the last byte, so clamp before slicing.
-  local text = line:sub(scol, math.min(ecol, #line))
+  local text, scol = M.span(line, col_v, col_c)
   if text == "" then
     return nil, "empty selection"
   end

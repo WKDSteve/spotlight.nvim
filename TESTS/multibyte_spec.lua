@@ -16,8 +16,7 @@
 -- visible symptom is a highlight that never appears.
 --
 -- So the fixture below is annotated with the exact byte columns, every
--- assertion compares against those, and the one place that genuinely cuts a
--- codepoint is pinned with a `BUG:` assertion instead of being smoothed over.
+-- assertion compares against those.
 
 local t = require("harness")
 
@@ -232,98 +231,70 @@ function M.run()
   map.clear(bufnr)
   registry.clear()
 
-  -- ---------- BUG: a charwise selection ending on a multibyte glyph is cut in half ----------
+  -- ---------- a charwise selection ending on a multibyte glyph ----------
   --
-  -- `cursor.selection` slices the line with `col('v')` .. `col('.')`, and
   -- `col('.')` is the byte index of the FIRST byte of the character under the
-  -- cursor -- not of its last. So selecting a single `Ä` / `日` / `🚀`, or any
-  -- run whose final character is multibyte, yields a truncated UTF-8 sequence.
-  --
-  -- The refusal that would make this loud does not exist: the registry accepts
-  -- the broken bytes, `matchadd()` accepts the pattern, the user is told
-  -- "spotlight 1: <mojibake>" -- and nothing ever lights up, because neither
-  -- `search()` nor `vim.regex` can match half a codepoint. Two consequences
-  -- worth naming: several distinct glyphs sharing a lead byte collapse onto
-  -- the same spotlight text, and the toggle identity is that same broken text.
-  --
-  -- The fix is to extend the end column to the end of its character
-  -- (`vim.str_utf_end`) in `cursor.selection` and in
-  -- `bindings/usrcmds.range_text`, which reads `'>` and has the same defect.
-  -- Pinned rather than fixed: it changes what two user-facing entry points
-  -- produce.
-  vim.api.nvim_win_set_cursor(0, { 4, 0 })
-  vim.cmd("normal! v")
-  t.eq("selection: visual mode is active", vim.fn.mode(), "v")
-  local sel = cursor.selection()
-  t.eq("selection: col('v') and col('.') are both the umlaut's first byte", vim.fn.col("v"), vim.fn.col("."))
-  t.eq("BUG: selecting a single 2-byte Ä yields 1 byte, not 2", sel and #sel.text, 1)
-  t.eq("BUG: and that byte is the lead byte alone", sel and sel.text, "\195")
-  vim.cmd("normal! " .. vim.keycode("<Esc>"))
+  -- cursor, not of its last, so a slice that stops there cuts the last glyph in
+  -- half. Nothing refuses such a token -- the registry and `matchadd()` take it --
+  -- and nothing ever lights up, because no engine matches half a codepoint.
+  ---@param lnum integer
+  ---@param col0 integer
+  ---@param keys string
+  ---@return string|nil
+  local function selected(lnum, col0, keys)
+    vim.api.nvim_win_set_cursor(0, { lnum, col0 })
+    vim.cmd("normal! " .. keys)
+    local sel = cursor.selection()
+    vim.cmd("normal! " .. vim.keycode("<Esc>"))
+    return sel and sel.text
+  end
+  t.eq("selection: a single 2-byte glyph is whole", selected(4, 0, "v"), "Ä")
+  t.eq("selection: a single 3-byte glyph is whole", selected(2, 0, "v"), "日")
+  t.eq("selection: a single 4-byte glyph is whole", selected(3, 0, "v"), "🚀")
+  t.eq("selection: a run ending on a multibyte glyph is whole", selected(2, 0, "v2l"), "日本語")
+  t.eq("selection: ...also when made backwards", selected(2, 6, "v2h"), "日本語")
+  t.eq("selection: up to the end of the line", selected(1, 3, "v$"), "req=aaa Ö")
+  t.eq("selection: blockwise on one line, too", selected(2, 0, vim.keycode("<C-v>") .. "1l"), "日本")
 
-  vim.api.nvim_win_set_cursor(0, { 2, 0 })
-  vim.cmd("normal! v")
-  local sel_cjk = cursor.selection()
-  t.eq("BUG: a single 3-byte CJK glyph yields 1 byte", sel_cjk and #sel_cjk.text, 1)
-  vim.cmd("normal! " .. vim.keycode("<Esc>"))
+  -- A base letter with a combining mark (U+0308, how macOS writes file names)
+  -- is one character of two codepoints: stopping between them would mark every
+  -- plain `u` as well.
+  local combining = "u\204\136ber u"
+  vim.api.nvim_buf_set_lines(bufnr, 4, -1, false, { combining })
+  t.eq("selection: a combining mark stays with its letter", selected(5, 0, "v"), "u\204\136")
+  vim.api.nvim_buf_set_lines(bufnr, 4, -1, false, {})
 
-  vim.api.nvim_win_set_cursor(0, { 3, 0 })
-  vim.cmd("normal! v")
-  local sel_emoji = cursor.selection()
-  t.eq("BUG: a single 4-byte emoji yields 1 byte", sel_emoji and #sel_emoji.text, 1)
-  vim.cmd("normal! " .. vim.keycode("<Esc>"))
-
-  -- A run whose last character is multibyte loses only that character's tail,
-  -- which is the quieter and more likely shape of the same defect.
-  vim.api.nvim_win_set_cursor(0, { 1, 0 })
-  vim.cmd("normal! v")
-  local sel_run = cursor.selection()
-  t.eq("BUG: 'Ä' selected as a run still yields only the lead byte", sel_run and #sel_run.text, 1)
-  vim.cmd("normal! " .. vim.keycode("<Esc>"))
-
-  -- The contrast, so the pin cannot be read as "visual mode never works": a
-  -- selection ending on an ASCII byte is exact, multibyte content and all.
+  -- A selection ending on an ASCII byte is exact, multibyte content and all.
   vim.api.nvim_win_set_cursor(0, { 4, 0 })
   vim.cmd("normal! v4l")
   local sel_ok = cursor.selection()
   t.eq("selection: a run ending on an ASCII byte is exact", sel_ok and sel_ok.text, "Ärger")
   vim.cmd("normal! " .. vim.keycode("<Esc>"))
 
-  -- ---------- BUG: what the truncated token then does ----------
-  registry.clear()
-  local broken = registry.add({ text = "\195", kind = "literal" })
-  t.ok("BUG: the registry accepts a half codepoint without complaint", broken ~= nil)
-  t.ok("BUG: matchadd() accepts the pattern too", pattern.compile(broken.pattern) ~= nil)
-  vim.api.nvim_win_set_cursor(0, { 1, 0 })
-  t.eq("BUG: but search() never finds it in a buffer full of Ä and Ö", vim.fn.search(broken.pattern, "cnw"), 0)
-  t.eq("BUG: and the count reads 0, so the list shows a spotlight matching nothing", (count.count(bufnr, broken, 100000)), 0)
-  -- Ö (C3 96) and Ä (C3 84) share a lead byte, so two visibly different
-  -- selections collapse onto one spotlight text -- the second is refused as a
-  -- duplicate of the first.
-  local dup, dup_err = registry.add({ text = "\195", kind = "literal" })
-  t.eq("BUG: a different glyph with the same lead byte is refused as a duplicate", dup, nil)
-  t.contains("BUG: ...and says 'already spotlighted'", dup_err, "already spotlighted")
-  registry.clear()
-
-  -- ---------- the same defect through the Ex route ----------
+  -- ---------- the same through the Ex route ----------
   -- `bindings/usrcmds.range_text` reads composer's `ctx.range.col1/col2`, which
   -- come off the `'<`/`'>` marks -- `'>` is the first byte of the last
   -- character, exactly like `col('.')` above.
+  registry.clear()
   vim.api.nvim_win_set_cursor(0, { 4, 0 })
-  vim.cmd("normal! v")
-  vim.cmd("normal! " .. vim.keycode("<Esc>"))
+  vim.cmd("normal! v" .. vim.keycode("<Esc>"))
   t.eq("marks: '< and '> both land on the umlaut's first byte", vim.fn.col("'<"), vim.fn.col("'>"))
   vim.cmd("'<,'>Spotlight toggle")
-  t.eq("BUG: :'<,'>Spotlight toggle created a spotlight", registry.count(), 1)
-  t.eq("BUG: ...whose text is the same single lead byte", #registry.all()[1].text, 1)
+  t.eq("range toggle: one spotlight", registry.count(), 1)
+  t.eq("range toggle: of the whole glyph", registry.all()[1].text, "Ä")
+  t.eq("range toggle: and it matches every Ä of the buffer", (count.count(bufnr, registry.all()[1], 100000)), 3)
   registry.clear()
 
-  vim.api.nvim_win_set_cursor(0, { 4, 0 })
-  vim.cmd("normal! v")
-  vim.cmd("normal! " .. vim.keycode("<Esc>"))
+  vim.api.nvim_win_set_cursor(0, { 4, 11 })
+  vim.cmd("normal! v" .. vim.keycode("<Esc>"))
   vim.cmd("'<,'>Spotlight here")
-  t.eq("BUG: :'<,'>Spotlight here created a pinned spotlight", registry.count(), 1)
-  t.eq("BUG: ...also from a half codepoint", #registry.all()[1].text, 1)
-  t.eq("BUG: ...and its position-pinned pattern matches nothing", vim.fn.search(registry.all()[1].pattern, "cnw"), 0)
+  t.eq("range here: one pinned spotlight", registry.count(), 1)
+  t.eq("range here: of the whole glyph", registry.all()[1].text, "Ä")
+  t.eq(
+    "range here: whose pattern matches at its position",
+    vim.inspect(vim.fn.searchpos(registry.all()[1].pattern, "cnw")),
+    vim.inspect({ 4, 12 })
+  )
   registry.clear()
 
   -- ---------- hover's token test is byte-wise and ASCII-only ----------
