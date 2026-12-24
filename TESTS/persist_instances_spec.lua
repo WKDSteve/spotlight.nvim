@@ -118,6 +118,110 @@ local function cases()
   alone.clear()
   alone.quit()
   t.eq("changed: a cleared list is saved as cleared", stored(), "<none>")
+
+  -- ---------- both changed: nobody's change is lost, in either order ----------
+  for _, order in ipairs({ "a first", "b first" }) do
+    ---@param a table
+    ---@param b table
+    local function quit_both(a, b)
+      local first, last = a, b
+      if order == "b first" then
+        first, last = b, a
+      end
+      first.quit()
+      last.quit()
+    end
+
+    project_with("old")
+    local a, b = start(), start()
+    a.add("from-a")
+    b.add("from-b")
+    quit_both(a, b)
+    t.eq(order .. ": both added", stored(), "from-a,from-b,old")
+
+    project_with()
+    a, b = start(), start()
+    a.add("from-a")
+    b.add("from-b")
+    quit_both(a, b)
+    t.eq(order .. ": both added to an empty project", stored(), "from-a,from-b")
+
+    project_with("old", "gone")
+    a, b = start(), start()
+    a.remove("gone")
+    b.add("from-b")
+    quit_both(a, b)
+    t.eq(order .. ": a removal is not undone by the other one", stored(), "from-b,old")
+
+    project_with("one", "two", "three")
+    a, b = start(), start()
+    a.clear()
+    a.add("fresh")
+    b.remove("two")
+    quit_both(a, b)
+    t.eq(order .. ": cleared in one, removed in the other", stored(), "fresh")
+
+    project_with("old", "two")
+    a, b = start(), start()
+    a.registry.set_locked(a.registry.find_by_text("old").id, true)
+    b.registry.set_line(b.registry.find_by_text("two").id, true)
+    quit_both(a, b)
+    t.eq(order .. ": the lock set in one is kept", disk[KEY].spotlights[1].locked, true)
+    t.eq(order .. ": and the line mode set in the other", disk[KEY].spotlights[2].line, true)
+
+    -- `persist off` in one instance holds for what the other one writes, too:
+    -- the point of it is that tokens from that file do not reach the disk.
+    project_with("old")
+    a, b = start(), start()
+    a.persist.set_exception("logs/secret.log", false)
+    b.persist.set_exception("logs/b.log", true)
+    b.add("token", "logs/secret.log")
+    quit_both(a, b)
+    t.eq(order .. ": persist off holds across instances", stored(), "old")
+    t.eq(order .. ": the exception is kept", disk[KEY].persist_exceptions["logs/secret.log"], false)
+    t.eq(order .. ": and the other one's", disk[KEY].persist_exceptions["logs/b.log"], true)
+  end
+
+  -- What another instance saved stays through every later save of this one, and
+  -- is not taken for a removal because it is not in the own list.
+  project_with("old")
+  local long, brief = start(), start()
+  brief.add("brief")
+  brief.quit()
+  long.add("one")
+  long.quit()
+  long.add("two")
+  long.quit()
+  long.remove("one")
+  long.quit()
+  t.eq("repeated saves: the other instance's spotlight stays", stored(), "brief,old,two")
+  t.eq("repeated saves: and the running list is left alone", long.registry.find_by_text("brief"), nil)
+
+  -- A toggle on and off again is no change to the file's content.
+  project_with("old")
+  local undecided = start()
+  undecided.add("x")
+  undecided.remove("x")
+  undecided.quit()
+  t.eq("on and off again: the file is as it was", stored(), "old")
+
+  -- After a `:cd` the own list is new to the other project, not a list of
+  -- removals or of things already there.
+  project_with("theirs")
+  local moved = disk[KEY]
+  disk[KEY] = nil
+  local mover = start()
+  mover.add("mine")
+  mover.quit()
+  disk[KEY] = moved
+  local real_root = store.root
+  store.root = function()
+    return "/proj/other"
+  end
+  mover.add("later")
+  mover.quit()
+  store.root = real_root
+  t.eq("another project: its own spotlights are kept", stored(), "later,mine,theirs")
 end
 
 function M.run()

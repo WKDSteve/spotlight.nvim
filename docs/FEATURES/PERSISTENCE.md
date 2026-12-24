@@ -13,6 +13,13 @@ last toggle before `:qa` is never lost. Loading happens once, on `VimEnter` —
 not from `setup()` directly, because a session or `:cd` plugin may not have
 settled the project root yet when `setup()` runs.
 
+Several Neovim instances on one project share that state. Each save applies
+only what changed in its own instance since it last read or wrote the file, so
+spotlights another instance saved in between are kept, in whichever order the
+instances quit, and an instance in which nothing changed writes nothing. They
+do not see each other's spotlights while running; the next start has all of
+them.
+
 "This occurrence only" spotlights (see
 [MARKING.md](MARKING.md#toggle-a-spotlight-on-only-this-occurrence)) are
 excluded regardless of this setting — `core/registry.lua`'s `M.snapshot`
