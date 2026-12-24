@@ -2,7 +2,7 @@
 
 ## Requirements
 
-Neovim **0.9+**, [lib.nvim](https://github.com/WKDSteve/lib.nvim), and
+Neovim **0.11+**, [lib.nvim](https://github.com/WKDSteve/lib.nvim), and
 [ui.nvim](https://github.com/WKDSteve/ui.nvim). No Treesitter, no LSP, no
 external binary.
 

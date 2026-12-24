@@ -15,8 +15,8 @@ The environment.
 
 | Line | Meaning |
 | --- | --- |
-| `Neovim <version>` | OK. The plugin targets **0.9+** |
-| `spotlight.nvim targets Neovim 0.9+` | WARN. Everything below may still work, but nothing is guaranteed |
+| `Neovim <version>` | OK. The plugin targets **0.11+** |
+| `spotlight.nvim targets Neovim 0.11+` | WARN. Everything below may still work, but nothing is guaranteed |
 | `'termguicolors' is on` | OK. The palette's `#rrggbb` values render as configured |
 | `'termguicolors' is off` | WARN. The hex values are approximated to the terminal's 256-color cube, so slots become harder to tell apart. `vim.o.termguicolors = true` fixes it |
 

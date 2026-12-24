@@ -216,8 +216,8 @@ end
 
 --- Translate `<Esc>` to the byte sequence `nvim_feedkeys` expects.
 ---
---- `vim.keycode()` is a Neovim 0.10 addition -- absent on the 0.9 floor
---- README.md/health.lua declare -- so it is guarded rather than called
+--- `vim.keycode()` is a Neovim 0.10 addition -- absent on 0.9, which is
+--- below the declared minimum of 0.11 -- and it is guarded rather than called
 --- directly; `nvim_replace_termcodes(str, true, true, true)` is the same
 --- translation `vim.keycode` itself performs, and works on 0.9 too.
 ---@return string
