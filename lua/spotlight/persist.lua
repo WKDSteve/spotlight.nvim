@@ -172,7 +172,18 @@ end
 ---@param by_text table<string, Spotlight.StoredItem>
 ---@return Spotlight.StoredItem[]
 local function merged_items(stored, list, by_text)
+  -- Before the load nobody has seen the file: a text that is already in it was
+  -- not changed here, only set once more.
+  local in_file = {}
+  for _, item in ipairs(loaded and {} or stored) do
+    if type(item) == "table" and type(item.text) == "string" then
+      in_file[item.text] = true
+    end
+  end
   local function changed(text)
+    if in_file[text] and by_text[text] and synced.items[text] == nil then
+      return false
+    end
     return not vim.deep_equal(by_text[text], synced.items[text])
   end
   local out, seen = {}, {}
@@ -272,7 +283,11 @@ function M.save()
   saver.call()
 end
 
---- Load the snapshot and restore spotlights plus the exception list.
+--- Load the snapshot and restore spotlights plus the exception list. What was
+--- set before the load (`add()` in the init file) stays, and the stored ones
+--- join it. Such a spotlight wins over a stored one of the same text in this
+--- session, but having set it again is no change to the entry in the file: that
+--- may carry what another instance gave it.
 ---
 --- A restored count of `0` covers two situations that must stay
 --- distinguishable to the *user*, even though both return `0` here: a
@@ -321,11 +336,12 @@ function M.load()
   -- Filtered again on load, not only on save: `persist.default` may have been
   -- flipped in the user's config since the snapshot was written, and the
   -- current setting is the one that should decide.
-  local allowed = {}
+  local allowed, in_file = {}, {}
   for _, item in ipairs(data.spotlights) do
     if type(item) == "table" then
       if M.persists(item.origin) then
         allowed[#allowed + 1] = item
+        in_file[tostring(item.text)] = true
       else
         -- Persistence was switched off for it, so that its text is not on disk:
         -- the file still has to be written without it, on exit at the latest.
@@ -333,8 +349,12 @@ function M.load()
       end
     end
   end
-  local restored = registry.restore(allowed)
-  synced.items = select(2, own_items())
+  local restored = registry.restore(allowed, { keep = true })
+  for text, item in pairs(select(2, own_items())) do
+    if in_file[text] then
+      synced.items[text] = item
+    end
+  end
   lib.debug("persist: loaded", {
     root = path.root(),
     stored = #data.spotlights,

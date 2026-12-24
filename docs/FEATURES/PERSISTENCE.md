@@ -11,7 +11,8 @@ subdirectory and follows a checkout to another machine. Writes are debounced
 so a burst of toggles is one logical save, and flushed on `VimLeavePre` so the
 last toggle before `:qa` is never lost. Loading happens once, on `VimEnter` —
 not from `setup()` directly, because a session or `:cd` plugin may not have
-settled the project root yet when `setup()` runs.
+settled the project root yet when `setup()` runs. Spotlights set before that,
+with `add()` in the init file, stay and the stored ones join them.
 
 Several Neovim instances on one project share that state. Each save applies
 only what changed in its own instance since it last read or wrote the file, so
