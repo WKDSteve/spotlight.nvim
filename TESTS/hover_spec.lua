@@ -81,6 +81,32 @@ function M.run()
   t.ok("hover: a single occurrence answers", type(single) == "table")
   t.contains("hover: in the singular", table.concat(single.lines, "\n"), "1 occurrence in")
 
+  -- ------------------------------------------------ this occurrence only --
+  --
+  -- A toggle_here spotlight marks one place. The same text elsewhere is not
+  -- marked, so the float has nothing to say there.
+  local reg = require("spotlight.core.registry")
+  reg.clear()
+  reg.add_at({ text = "req-42abc", kind = "literal" }, { buf = buf, row1 = 2, col1 = 1 })
+  local at_pin = answer(buf, 2, 0)
+  t.ok("hover/pin: answers on its first byte", type(at_pin) == "table")
+  t.ok("hover/pin: answers on its last byte", type(answer(buf, 2, 8)) == "table")
+  t.contains("hover/pin: counts that one", at_pin and at_pin.lines[1], "1 occurrence in")
+  t.eq("hover/pin: silent on the same text in another line", answer(buf, 1, 2), nil)
+  local other = api.nvim_create_buf(false, true)
+  api.nvim_buf_set_lines(other, 0, -1, false, { "", "req-42abc req-42abc" })
+  t.eq("hover/pin: silent at the same position of another buffer", answer(other, 2, 2), nil)
+  reg.add_at({ text = "req-42abc", kind = "literal" }, { buf = other, row1 = 2, col1 = 1 })
+  t.ok("hover/pin: answers at its own place there", type(answer(other, 2, 2)) == "table")
+  t.eq("hover/pin: silent on the second one in the same line", answer(other, 2, 12), nil)
+  -- With a whole-file spotlight on the text as well, every occurrence is marked.
+  sl.add("req-42abc")
+  local elsewhere = answer(buf, 1, 2)
+  t.contains("hover/pin: the whole-file one answers elsewhere", elsewhere and elsewhere.lines[1], "3 occurrences")
+  pcall(api.nvim_buf_delete, other, { force = true })
+  reg.clear()
+  sl.add("req-42abc")
+
   -- ------------------------------------------------- the ceiling, and pcall --
   --
   -- `core.count` declines (returns nil) once a buffer is over `list.count_max_lines`,
