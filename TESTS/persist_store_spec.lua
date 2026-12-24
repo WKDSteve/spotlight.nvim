@@ -176,6 +176,21 @@ function M.run()
     t.contains("save_now: with the underlying message", err, "disk full")
   end)
 
+  -- So is one that answers `false, err`, which is what the real one does.
+  local full = { attempts = 0 }
+  full.load = function() end
+  full.save = function()
+    full.attempts = full.attempts + 1
+    return false, "write failed: disk full"
+  end
+  t.with_modules({ [STORE] = full }, function()
+    local ok, err = persist.save_now()
+    t.eq("save_now: a refused write is reported as a failure", ok, false)
+    t.contains("save_now: with the store's message", err, "write failed: disk full")
+    persist.flush()
+    t.eq("flush: tries a failed save once more", full.attempts, 2)
+  end)
+
   -- A store with no clear() at all must not break the drop-the-file path.
   t.with_modules({ [STORE] = { load = function() end, save = function() end } }, function()
     registry.clear()
@@ -336,12 +351,32 @@ function M.run()
     config.setup({ persist = { enable = true, default = true } })
 
     -- flush() writes synchronously, which is what VimLeavePre needs.
+    -- Only what is still pending -- here the save() from while it was off --, and
+    -- nothing at all without a change.
+    persist.flush()
+    t.eq("flush: a change made while persistence was off is written once it is on", store3.saves, 1)
     store3.saves = 0
     persist.flush()
-    t.ok("flush: writes immediately", store3.saves >= 1)
+    t.eq("flush: writes nothing when everything is saved", store3.saves, 0)
+    t.with_modules({
+      [DEBOUNCE] = {
+        new = function()
+          return { call = function() end, cancel = function() end }
+        end,
+      },
+    }, function()
+      registry.add({ text = "just-before-quitting", kind = "literal" }, { origin = "logs/z.log" })
+      t.eq("flush: the change is still waiting for the debounce", store3.saves, 0)
+      persist.flush()
+      t.eq("flush: writes it immediately", store3.saves, 1)
+      t.eq("flush: with everything in it", #store3.data[KEY].spotlights, 2)
+      persist.flush()
+      t.eq("flush: and only once", store3.saves, 1)
+    end)
 
     config.setup({ persist = { enable = false } })
     store3.saves = 0
+    registry.add({ text = "while-off", kind = "literal" }, { origin = "logs/z.log" })
     persist.flush()
     t.eq("flush: writes nothing while persistence is off", store3.saves, 0)
     config.setup({ persist = { enable = true, default = true } })
