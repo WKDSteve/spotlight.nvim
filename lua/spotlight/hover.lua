@@ -42,6 +42,9 @@ local _registered = false
 --- an error code are all shaped differently -- because the *gate* is the
 --- spotlight registry, not this. Anything not spotlighted is declined a
 --- moment later regardless of its shape.
+---
+--- A non-ASCII letter belongs to its word, as it does for the resolver that made
+--- the spotlight (`spotlight.cursor.mask_letters`), up to the same line length.
 ---@param line string
 ---@param col integer 0-based
 ---@return string|nil
@@ -50,6 +53,10 @@ local function token_at(line, col)
     return nil
   end
   local allowed = "[%w_%.%-:]"
+  local text = line
+  if #line <= require("spotlight.config").get("cursor.max_line_len") then
+    line = require("spotlight.cursor").mask_letters(line)
+  end
   if not line:sub(col + 1, col + 1):match(allowed) then
     return nil
   end
@@ -63,7 +70,7 @@ local function token_at(line, col)
     last = last + 1
   end
 
-  local run = line:sub(first, last)
+  local run = text:sub(first, last)
   return run ~= "" and run or nil
 end
 

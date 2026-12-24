@@ -100,7 +100,6 @@ local function kind_of(text)
   return text:match("^[%w_]+$") and "word" or "literal"
 end
 
----@internal
 --- `line` with every non-ASCII *letter* replaced by as many `z` as it has bytes,
 --- so the byte columns stay the same.
 ---
@@ -114,7 +113,7 @@ end
 --- Vim does see a word boundary between `error` and `日本語`.
 ---@param line string
 ---@return string
-local function mask_letters(line)
+function M.mask_letters(line)
   if not line:find("[\128-\255]") then
     return line
   end
@@ -135,7 +134,7 @@ end
 --- Asked for word-shaped texts and signed numbers only. An IP or a timestamp
 --- glued to something else (`10.0.0.1_eth0`) is found as it is, and is what the
 --- specific patterns are there to pick out.
----@param masked string # The line from `mask_letters`.
+---@param masked string # The line from `M.mask_letters`.
 ---@param line string
 ---@param text string
 ---@param col1 integer
@@ -210,7 +209,7 @@ function M.token(bufnr)
     return nil
   end
 
-  local masked = mask_letters(line)
+  local masked = M.mask_letters(line)
   for i, pat in ipairs(opts.patterns) do
     -- A pattern that spells out non-ASCII bytes itself is meant for the raw line.
     local text, col1 = match_spanning(pat:find("[\128-\255]") and line or masked, col0, pat)

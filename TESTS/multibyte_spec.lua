@@ -387,18 +387,18 @@ function M.run()
   )
   registry.clear()
 
-  -- ---------- hover's token test is byte-wise and ASCII-only ----------
-  -- Pinned as behaviour, not a defect: `token_at`'s allowed-character class is
-  -- a Lua pattern over bytes, so a multibyte glyph is never "a token" and the
-  -- preview declines. A spotlighted 日本語 therefore never gets a count --
-  -- worth knowing before someone reports the float as broken.
+  -- ---------- hover's token has the same letters as the resolver's ----------
+  -- A word with an umlaut is one run, wherever in it the cursor is. CJK and emoji
+  -- are no letters in that sense, so the preview declines there: pinned as
+  -- behaviour, a spotlighted 日本語 gets no count.
   local hover = require("spotlight.hover")
   t.eq("hover/token_at: declines on a CJK glyph", hover.token_at(L2, 0), nil)
   t.eq("hover/token_at: declines on an emoji", hover.token_at(L3, 0), nil)
   t.eq("hover/token_at: the ASCII run between them is found", hover.token_at(L2, 10), "error")
-  -- An umlaut inside a word cuts the run at the byte, which is why the
-  -- resolver's own `<cword>` fallback exists.
-  t.eq("hover/token_at: an umlaut ends the run", hover.token_at(L4, 2), "rger")
+  for _, col in ipairs({ 0, 2, 5 }) do
+    t.eq(("hover/token_at: the whole word from byte %d"):format(col), hover.token_at(L4, col), "Ärger")
+  end
+  t.eq("hover/token_at: the second one, too", hover.token_at(L4, 13), "Ärger")
 
   registry.clear()
   config.setup()

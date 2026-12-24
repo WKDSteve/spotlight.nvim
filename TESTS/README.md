@@ -171,6 +171,6 @@ each one changes user-visible behaviour.
 Two further things are pinned as *documented behaviour* rather than as defects:
 `spotlight.setup()` is idempotent for the autocmds, the keymaps and the palette,
 but `persist.setup()` appends a registry change listener every time it runs, with
-no way to unsubscribe (`autocmds_spec.lua`); and `hover.token_at` is a byte-wise,
-ASCII-only test, so a spotlighted multibyte token never gets a hover count
+no way to unsubscribe (`autocmds_spec.lua`); and `hover.token_at` knows letters, but
+not CJK or emoji, so a spotlighted token of those never gets a hover count
 (`multibyte_spec.lua`).
