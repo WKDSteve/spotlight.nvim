@@ -119,6 +119,47 @@ local function cases()
   alone.quit()
   t.eq("changed: a cleared list is saved as cleared", stored(), "<none>")
 
+  -- ---------- what may no longer be persisted leaves the file ----------
+  --
+  -- Persistence is switched off so that those tokens are not on disk. Leaving the
+  -- editor is enough for that, no other change is needed.
+  local config = require("spotlight.config")
+  project_with("token")
+  config.setup({ persist = { enable = true, default = false } })
+  local off1, off2 = start(), start()
+  t.eq("default off: nothing is restored", off1.registry.count(), 0)
+  off1.quit()
+  t.eq("default off: the old token is gone after quitting", stored(), "<none>")
+  off2.quit()
+  t.eq("default off: a second instance does not bring it back", stored(), "<none>")
+  config.setup({ persist = { enable = true, default = true } })
+
+  for _, order in ipairs({ "a first", "b first" }) do
+    disk[KEY] = {
+      version = 1,
+      spotlights = {
+        { text = "secret", slot = 1, kind = "literal", origin = "logs/secret.log" },
+        { text = "old", slot = 2, kind = "literal", origin = "logs/ok.log" },
+      },
+      persist_exceptions = { ["logs/secret.log"] = false },
+    }
+    local a, b = start(), start()
+    b.add("from-b")
+    if order == "a first" then
+      a.quit()
+      t.eq("excepted file: only its token is removed", stored(), "old")
+      b.quit()
+    else
+      b.quit()
+      a.quit()
+    end
+    t.eq(("excepted file, %s: the other instance's change is kept"):format(order), stored(), "from-b,old")
+    t.eq("excepted file: the exception stays", disk[KEY].persist_exceptions["logs/secret.log"], false)
+    writes = 0
+    start().quit()
+    t.eq("excepted file: a clean file is not written again", writes, 0)
+  end
+
   -- ---------- both changed: nobody's change is lost, in either order ----------
   for _, order in ipairs({ "a first", "b first" }) do
     ---@param a table

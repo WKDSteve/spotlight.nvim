@@ -323,8 +323,14 @@ function M.load()
   -- current setting is the one that should decide.
   local allowed = {}
   for _, item in ipairs(data.spotlights) do
-    if type(item) == "table" and M.persists(item.origin) then
-      allowed[#allowed + 1] = item
+    if type(item) == "table" then
+      if M.persists(item.origin) then
+        allowed[#allowed + 1] = item
+      else
+        -- Persistence was switched off for it, so that its text is not on disk:
+        -- the file still has to be written without it, on exit at the latest.
+        dirty = true
+      end
     end
   end
   local restored = registry.restore(allowed)
