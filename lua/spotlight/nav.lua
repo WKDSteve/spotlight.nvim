@@ -87,13 +87,24 @@ function M.under_cursor()
 end
 
 ---@internal
+--- Whether `item` can occur in the current buffer at all. The pattern of a "this
+--- occurrence only" spotlight is a line and a column: searched for in any other
+--- buffer it finds whatever happens to have the same text there, unmarked -- the
+--- same guard `core.match` applies when rendering.
+---@param item Spotlight.Item
+---@return boolean
+local function belongs_here(item)
+  return item.scope ~= "buffer" or item.buf == vim.api.nvim_get_current_buf()
+end
+
+---@internal
 --- The pattern to navigate by, honouring `nav.scope`.
----@return string|nil
 ---@param all_scopes boolean|nil  # ignore `nav.scope` for this call
+---@return string|nil pattern, string|nil err
 local function nav_pattern(all_scopes)
   local items = registry.all()
   if #items == 0 then
-    return nil
+    return nil, "no active spotlights"
   end
   -- `!` forces the session-wide search. With `nav.scope = "auto"` the whole
   -- point is that `]k` narrows to the spotlight under the cursor -- which is
@@ -111,11 +122,13 @@ local function nav_pattern(all_scopes)
     end
   end
   local pats = {}
-  for i, item in ipairs(items) do
-    pats[i] = item.pattern
+  for _, item in ipairs(items) do
+    if belongs_here(item) then
+      pats[#pats + 1] = item.pattern
+    end
   end
   lib.debug("nav: searching all spotlights", { count = #pats })
-  return pattern.alternation(pats)
+  return pattern.alternation(pats), "no further occurrence"
 end
 
 --- Jump one occurrence in `dir`, `count` times (the `unimpaired` convention:
@@ -130,9 +143,9 @@ end
 function M.jump(dir, count, all_scopes)
   count = (type(count) == "number" and count > 0) and count or 1
 
-  local pat = nav_pattern(all_scopes)
+  local pat, none = nav_pattern(all_scopes)
   if not pat then
-    return false, "no active spotlights"
+    return false, none
   end
 
   local opts = config.get("nav")
@@ -182,6 +195,9 @@ end
 ---@param item Spotlight.Item
 ---@return boolean moved
 function M.goto_first(item)
+  if not belongs_here(item) then
+    return false
+  end
   local ok, lnum = pcall(vim.fn.search, item.pattern, "sw")
   if not ok or type(lnum) ~= "number" or lnum == 0 then
     return false

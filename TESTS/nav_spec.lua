@@ -80,7 +80,31 @@ function M.run()
   local shown = vim.api.nvim_get_current_buf()
   vim.api.nvim_set_current_buf(t.fixture({ "", "req=bbb" }))
   t.eq("under_cursor/pin: not in another buffer", id_at(2, 5), nil)
+
+  -- ---------- a pin of another buffer is no target here ----------
+  -- This buffer has the pinned text at the pinned position, but no mark on it.
+  registry.remove(whole.id)
+  registry.remove(pin3.id)
+  for _, all_scopes in ipairs({ false, true }) do
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    local moved, why = nav.next(1, all_scopes)
+    t.eq("nav/foreign pin: next does not move", moved, false)
+    t.eq("nav/foreign pin: ...and says there is nothing further", why, "no further occurrence")
+    t.eq("nav/foreign pin: prev does not move", (nav.prev(1, all_scopes)), false)
+    t.eq("nav/foreign pin: the cursor stays", vim.api.nvim_win_get_cursor(0)[1], 1)
+  end
+  t.eq("goto_first/foreign pin: refused", nav.goto_first(pin), false)
+  t.eq("goto_first/foreign pin: the cursor stays", vim.api.nvim_win_get_cursor(0)[1], 1)
+  -- A whole-file spotlight crosses buffers, next to such a pin as well.
+  local crossing = registry.add({ text = "req", kind = "literal" })
+  t.ok("nav/foreign pin: a whole-file spotlight is still found", nav.next())
+  t.eq("nav/foreign pin: ...on its line", vim.api.nvim_win_get_cursor(0)[1], 2)
+  vim.api.nvim_win_set_cursor(0, { 1, 0 })
+  t.ok("goto_first: a whole-file spotlight made elsewhere is found", nav.goto_first(crossing))
   vim.api.nvim_set_current_buf(shown)
+  vim.api.nvim_win_set_cursor(0, { 1, 0 })
+  t.ok("goto_first: a pin in its own buffer is found", nav.goto_first(pin))
+  t.eq("goto_first: ...on its line", vim.api.nvim_win_get_cursor(0)[1], 2)
   registry.clear()
   registry.add({ text = "aaa", kind = "literal" })
   registry.add({ text = "10.0.0.4", kind = "literal" })
