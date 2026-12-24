@@ -81,6 +81,20 @@ function M.run()
   t.ok("hover: a single occurrence answers", type(single) == "table")
   t.contains("hover: in the singular", table.concat(single.lines, "\n"), "1 occurrence in")
 
+  -- A word with an umlaut is spotlighted as a whole, so it is counted as one.
+  local umlaut_buf = api.nvim_create_buf(false, true)
+  local umlaut_line = "die Größe zählt, größer als Größe"
+  api.nvim_buf_set_lines(umlaut_buf, 0, -1, false, { umlaut_line, "Größe" })
+  sl.add("Größe")
+  local from = umlaut_line:find("Größe", 1, true) - 1
+  for _, off in ipairs({ 0, 1, 2, 4, 6 }) do
+    local word = answer(umlaut_buf, 1, from + off)
+    t.contains(("hover/umlaut: byte %d of the word answers"):format(off), word and word.title, "Größe")
+    t.contains(("hover/umlaut: byte %d, with the count"):format(off), word and word.lines[1], "3 occurrences")
+  end
+  t.eq("hover/umlaut: another word stays silent", answer(umlaut_buf, 1, umlaut_line:find("zählt", 1, true) - 1), nil)
+  pcall(api.nvim_buf_delete, umlaut_buf, { force = true })
+
   -- ------------------------------------------------ this occurrence only --
   --
   -- A toggle_here spotlight marks one place. The same text elsewhere is not
