@@ -52,6 +52,39 @@ function M.run()
   t.ok("nav/auto: jump moves", nav.next())
   t.eq("nav/auto: follows aaa only, skipping line 2 and the ip on line 4", vim.api.nvim_win_get_cursor(0)[1], 3)
 
+  -- ---------- under_cursor sees a "this occurrence only" spotlight ----------
+  registry.clear()
+  local pin = registry.add_at({ text = "bbb", kind = "literal" }, { buf = bufnr, row1 = 2, col1 = 5 })
+  local pin3 = registry.add_at({ text = "aaa", kind = "literal" }, { buf = bufnr, row1 = 3, col1 = 5 })
+  ---@param row1 integer
+  ---@param col0 integer
+  ---@return integer|nil
+  local function id_at(row1, col0)
+    vim.api.nvim_win_set_cursor(0, { row1, col0 })
+    local item = nav.under_cursor()
+    return item and item.id
+  end
+  t.eq("under_cursor/pin: on its first byte", id_at(2, 4), pin.id)
+  t.eq("under_cursor/pin: on its last byte", id_at(2, 6), pin.id)
+  t.eq("under_cursor/pin: not one byte before", id_at(2, 3), nil)
+  t.eq("under_cursor/pin: not one byte after", id_at(2, 7), nil)
+  t.eq("under_cursor/pin: not on the same text elsewhere", id_at(1, 5), nil)
+  t.eq("under_cursor/pin: its own occurrence only", id_at(3, 5), pin3.id)
+  -- `]k` must still get from one such mark to the next: narrowed to the one
+  -- under the cursor it would stay there for good.
+  vim.api.nvim_win_set_cursor(0, { 2, 4 })
+  t.ok("nav/auto: a jump from one pin moves", nav.next())
+  t.eq("nav/auto: ...to the next pin", vim.api.nvim_win_get_cursor(0)[1], 3)
+  local whole = registry.add({ text = "aaa", kind = "literal" })
+  t.eq("under_cursor/pin: a whole-file spotlight on the same text comes first", id_at(3, 5), whole.id)
+  local shown = vim.api.nvim_get_current_buf()
+  vim.api.nvim_set_current_buf(t.fixture({ "", "req=bbb" }))
+  t.eq("under_cursor/pin: not in another buffer", id_at(2, 5), nil)
+  vim.api.nvim_set_current_buf(shown)
+  registry.clear()
+  registry.add({ text = "aaa", kind = "literal" })
+  registry.add({ text = "10.0.0.4", kind = "literal" })
+
   -- Off any match, every spotlight is back in scope.
   vim.api.nvim_win_set_cursor(0, { 2, 0 })
   t.eq("nav/auto: nothing under the cursor on line 2", nav.under_cursor(), nil)
