@@ -71,7 +71,9 @@ end
 ---@return Spotlight.Item[]
 function M.filter(items, query)
   local q = query:lower()
-  local as_slot = tonumber(query)
+  -- Digits only: `tonumber` alone also reads `nan`, `0x1f` and `1e5`, which are
+  -- texts to look for, not slots.
+  local as_slot = query:match("^%s*%d+%s*$") and tonumber(query) or nil
 
   local out = {}
   for _, item in ipairs(items) do
