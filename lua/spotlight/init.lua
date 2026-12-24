@@ -266,19 +266,16 @@ end
 ---@param set_by_text fun(text: string, value: boolean): boolean
 ---@return boolean changed
 local function flag_toggle(text, property, set_by_text)
-  local item
-  if type(text) == "string" and text ~= "" then
-    item = registry.find_by_text(text)
-  else
+  if type(text) ~= "string" or text == "" then
     local token = cursor.token()
     if not token then
       report("no token under the cursor", vim.log.levels.WARN)
       return false
     end
-    item = registry.find_by_text(token.text)
+    text = token.text
   end
+  local item = find_or_report(text)
   if not item then
-    report(("no spotlight for: %s"):format(tostring(text)), vim.log.levels.WARN)
     return false
   end
   return set_by_text(item.text, not item[property])
