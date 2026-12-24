@@ -114,6 +114,25 @@ function M.apply(opts)
   return true
 end
 
+--- The group for a cell that has to show the colors of `group` whatever lies
+--- under it: the live colors of `group` plus `nocombine`. Neovim adds the styles
+--- of a lower layer to a plain group, and the current row of a chooser is
+--- `PmenuSel`, which is `reverse` in the default colorscheme: the swatch on it
+--- would swap its foreground and background. Defined anew on every call, so it
+--- follows a colorscheme or a user override. Not for the text itself, where a
+--- spotlight is meant to keep the underline of a diagnostic.
+---@param group string # A `SpotlightN` group.
+---@return string # The derived group, or `group` when it has no colors to copy.
+function M.solid_group(group)
+  local hl = get_hl(group)
+  if not hl or not hl.bg then
+    return group
+  end
+  local solid = group .. "Solid"
+  lib.hl(solid, { fg = hl.fg, bg = hl.bg, bold = hl.bold, nocombine = true })
+  return solid
+end
+
 --- The palette as the editor currently renders it: one entry per slot, with
 --- `fg`/`bg` resolved from the live `SpotlightN` group (so a user override or
 --- a colorscheme that redefined it is what is reported). A channel the group
