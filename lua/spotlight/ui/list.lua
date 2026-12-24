@@ -84,7 +84,9 @@ function M.filter(items, query)
       hit = item.slot == as_slot
     else
       hit = false
-      for _, field in ipairs({ item.hl, item.origin, item.text }) do
+      -- `false` for an absent field: `ipairs` stops at a nil, and `origin` is
+      -- nil for every spotlight made in a buffer without a file.
+      for _, field in ipairs({ item.hl or false, item.origin or false, item.text or false }) do
         if type(field) == "string" and field:lower():find(q, 1, true) then
           hit = true
           break
