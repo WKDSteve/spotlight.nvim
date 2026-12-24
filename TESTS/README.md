@@ -145,19 +145,17 @@ branch worth asserting, and `-u NONE` never sources it anyway.
 **`config/DEFAULTS.lua` as a data table.** Its *values* are asserted wherever
 they are the fallback a normalizer reaches for; the table itself carries no logic.
 
-**The lazy-load arm of `bindings/autocmds.lua`, in the specs**
-(`vim.v.vim_did_enter == 1` → schedule `persist.load()` immediately, because
-`VimEnter` has already fired). They run from a `-c` command during startup, so
-the flag is still 0. `spotlight-persist-restart.sheet.lua` sets the plugin up
-after `VimEnter` and is red without that arm. Its counterpart — that `setup()`
-then schedules *nothing* extra, so a normal startup loads once and not twice —
-is asserted in the specs.
+**The lazy-load arm of `bindings/autocmds.lua`** (`vim.v.vim_did_enter == 1` →
+schedule `persist.load()` immediately, because `VimEnter` has already fired). The
+suite runs from a `-c` command during startup, so the flag is still 0 and that
+branch is unreachable from here. Its counterpart — that `setup()` then schedules
+*nothing* extra, so a normal startup loads once and not twice — is asserted.
 
-**What `palette.apply()` looks like, in the specs.** Its *call count* is asserted
-(zero during a render pass; one per slot on `ColorScheme` and on `OptionSet
-background`), because `nvim_set_hl` forces a full redraw and therefore belongs at
-config-build time rather than in a render path. Which colors land on screen after
-a `:colorscheme` or a `:set background` is `spotlight-colorscheme.sheet.lua`.
+**What `palette.apply()` looks like.** Its *call count* is asserted (zero during
+a render pass; one per slot on `ColorScheme` and on `OptionSet background`),
+because `nvim_set_hl` forces a full redraw and therefore belongs at
+config-build time rather than in a render path. Which colours land on screen is
+`spotlight-colorscheme.sheet.lua`.
 
 ## Defects this suite pins rather than fixes
 
