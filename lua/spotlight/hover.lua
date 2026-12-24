@@ -68,10 +68,33 @@ local function token_at(line, col)
 end
 
 ---@internal
---- The active spotlight whose text is exactly `token`, or nil.
+--- Whether `item` marks the text at this position. A whole-file spotlight marks
+--- every occurrence, a "this occurrence only" one just the place it is pinned to.
+---@param item Spotlight.Item
+---@param bufnr integer
+---@param row integer 1-based
+---@param col integer 0-based
+---@return boolean
+local function marks(item, bufnr, row, col)
+  if item.scope ~= "buffer" then
+    return true
+  end
+  if item.row1 ~= row or col < item.col1 - 1 then
+    return false
+  end
+  local len = require("spotlight.core.count").pinned_len(item, bufnr)
+  return len ~= nil and col < item.col1 - 1 + len
+end
+
+---@internal
+--- The active spotlight whose text is exactly `token` and that marks it at this
+--- position, or nil.
 ---@param token string
+---@param bufnr integer
+---@param row integer 1-based
+---@param col integer 0-based
 ---@return Spotlight.Item|nil
-local function spotlight_for(token)
+local function spotlight_for(token, bufnr, row, col)
   local ok, registry = pcall(require, "spotlight.core.registry")
   if not ok or type(registry.all) ~= "function" then
     return nil
@@ -81,7 +104,7 @@ local function spotlight_for(token)
     return nil
   end
   for _, item in ipairs(items) do
-    if type(item) == "table" and item.text == token then
+    if type(item) == "table" and item.text == token and marks(item, bufnr, row, col) then
       return item
     end
   end
@@ -119,7 +142,7 @@ function M.setup()
           return nil
         end
 
-        local item = spotlight_for(token)
+        local item = spotlight_for(token, bufnr, row, col)
         if not item then
           return nil
         end
