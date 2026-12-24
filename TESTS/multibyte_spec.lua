@@ -144,6 +144,59 @@ function M.run()
   t.eq("cursor/on umlaut: the whole word, not the ASCII tail", tok_u.text, "Ärger")
   t.eq("cursor/on umlaut: literal, so no boundaries", tok_u.kind, "literal")
 
+  -- ---------- a word with a non-ASCII letter is one token, wherever the cursor is ----------
+  --
+  -- Lua's `%w` is ASCII-only, so the patterns used to take `Gr` or `e` out of
+  -- `Größe`, and the word boundaries around such a piece can never match. Every
+  -- expectation is checked at every cursor position of the token, and the built
+  -- pattern has to match in the line it came from.
+  local word_buf = t.fixture({ "" })
+  for _, c in ipairs({
+    { "die Größe hier", "Größe" },
+    { "ein Fußgänger-Weg x", "Fußgänger-Weg" },
+    { "an müller@example.de gesendet", "müller@example.de" },
+    { "nach 5µs Ende", "5µs" },
+    { "Datei Übersicht.txt offen", "Übersicht.txt" },
+    { "das u\204\136ber alles", "u\204\136ber" },
+    { "id Привет1 x", "Привет1" },
+    -- For Vim there is a word boundary between these, so nothing is joined.
+    { "x error日本語 y", "error" },
+    { "x error日本語 y", "日本語" },
+    { "x „error“ y", "error" },
+    { "kostet 10€ heute", "10" },
+    -- An umlaut must not extend or break the specific patterns.
+    { "für 192.168.1.42:8080 ä", "192.168.1.42:8080" },
+    { "ä 550e8400-e29b-41d4-a716-446655440000 ö", "550e8400-e29b-41d4-a716-446655440000" },
+    -- Pure ASCII, unchanged.
+    { "plain foo_bar-baz text", "foo_bar-baz" },
+  }) do
+    local line, want = c[1], c[2]
+    vim.api.nvim_buf_set_lines(word_buf, 0, -1, false, { line })
+    local s = assert(line:find(want, 1, true))
+    for col = s, s + #want - 1 do
+      if vim.str_utf_start(line, col) == 0 and line:sub(col, col + 1) ~= "\204\136" then
+        vim.api.nvim_win_set_cursor(0, { 1, col - 1 })
+        local got, at = cursor.token()
+        local label = ("cursor/word: %s, byte %d"):format(line, col)
+        t.eq(label, got and got.text, want)
+        t.eq(label .. ": its start column", at and at.col1, s)
+        t.eq(label .. ": matches there", got and vim.fn.match(line, pattern.build(got, opts)), s - 1)
+      end
+    end
+  end
+  -- A configured pattern that names non-ASCII bytes still sees the real ones.
+  config.setup({ cursor = { patterns = { "Größe%d+" } } })
+  vim.api.nvim_buf_set_lines(word_buf, 0, -1, false, { "xGröße12x" })
+  vim.api.nvim_win_set_cursor(0, { 1, 3 })
+  t.eq("cursor/word: a pattern with an umlaut of its own", cursor.token().text, "Größe12")
+  -- One that counts characters must not end inside an umlaut.
+  config.setup({ cursor = { patterns = { "%w%w%w" } } })
+  vim.api.nvim_buf_set_lines(word_buf, 0, -1, false, { "Größe" })
+  vim.api.nvim_win_set_cursor(0, { 1, 0 })
+  t.eq("cursor/word: no token ends inside a letter", cursor.token().text, "Größe")
+  config.setup()
+  vim.api.nvim_set_current_buf(bufnr)
+
   -- ---------- a position-pinned spotlight lands on the right byte ----------
   registry.clear()
   local second = registry.add_at({ text = "Ärger", kind = "literal" }, { buf = bufnr, row1 = 4, col1 = 12 })

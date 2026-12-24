@@ -100,6 +100,53 @@ local function kind_of(text)
   return text:match("^[%w_]+$") and "word" or "literal"
 end
 
+---@internal
+--- `line` with every non-ASCII *letter* replaced by as many `z` as it has bytes,
+--- so the byte columns stay the same.
+---
+--- Lua's `%w` is ASCII-only: over the raw line the generic patterns see `Gr` and
+--- `e` in `Größe`, and `\<e\>` matches nothing there, because for Vim the word
+--- goes on. In the masked line such a letter is an ordinary one. `z`, because it
+--- is no hex digit: an umlaut must not extend a UUID or a hex blob.
+---
+--- "Letter" is what `\<`/`\>` go by, too (`charclass()` 2, the class of `a`).
+--- Punctuation, emoji and CJK have classes of their own and stay as they are:
+--- Vim does see a word boundary between `error` and `日本語`.
+---@param line string
+---@return string
+local function mask_letters(line)
+  if not line:find("[\128-\255]") then
+    return line
+  end
+  return (
+    line:gsub("[\194-\244][\128-\191]+", function(char)
+      return vim.fn.charclass(char) == 2 and ("z"):rep(#char) or nil
+    end)
+  )
+end
+
+---@internal
+--- Whether `text` at byte `col1` of `line` is a piece of a word that goes on with
+--- a non-ASCII letter, as `%-?%d+` finds in `5µs`. A word-shaped piece gets word
+--- boundaries that cannot match, and one that ends inside such a letter (`%w%w%w`
+--- counts bytes) cannot match at all, so a later, broader pattern or `<cword>`
+--- has to answer.
+---@param masked string # The line from `mask_letters`.
+---@param line string
+---@param text string
+---@param col1 integer
+---@return boolean
+local function is_fragment(masked, line, text, col1)
+  local after = col1 + #text
+  local function letter(col, bytes)
+    return masked:sub(col, col) == "z" and line:sub(col, col):find(bytes) ~= nil
+  end
+  if letter(col1, "[\128-\191]") or letter(after, "[\128-\191]") then
+    return true
+  end
+  return kind_of(text) == "word" and (letter(col1 - 1, "[\128-\255]") or letter(after, "[\128-\255]"))
+end
+
 --- Resolve the token under the cursor in normal mode.
 ---
 --- The second return value is the token's own position (1-based line/column,
@@ -153,9 +200,14 @@ function M.token(bufnr)
     return nil
   end
 
+  local masked = mask_letters(line)
   for i, pat in ipairs(opts.patterns) do
-    local text, col1 = match_spanning(line, col0, pat)
+    -- A pattern that spells out non-ASCII bytes itself is meant for the raw line.
+    local text, col1 = match_spanning(pat:find("[\128-\255]") and line or masked, col0, pat)
     if text and text ~= "" then
+      text = line:sub(col1, col1 + #text - 1)
+    end
+    if text and text ~= "" and not is_fragment(masked, line, text, col1) then
       -- Which pattern won is the single most useful debug fact here: a
       -- surprising token almost always means a broader pattern sits ahead of
       -- the specific one the user expected.
