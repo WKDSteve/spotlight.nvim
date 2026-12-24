@@ -94,6 +94,7 @@ and which question each page answers.
 - [Health check](docs/health.md) — what each line of `:checkhealth spotlight` means, section by section.
 - [Architecture](docs/architecture.md) — the `matchadd()`-not-extmarks decision and the four limitations that follow, the module tree, and the security model.
 - [Contributing](docs/CONTRIBUTING.md) — ground rules, project layout, and where a change belongs.
+- [Glossary](docs/GLOSSARY.md) — the words this plugin uses, with references.
 - [Feedback](https://github.com/WKDSteve/spotlight.nvim/issues) — bugs, feature requests and usage questions; broader discussion in [Discussions](https://github.com/WKDSteve/spotlight.nvim/discussions).
 
 `:help spotlight` is the same reference inside the editor.
