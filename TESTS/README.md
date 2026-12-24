@@ -172,13 +172,6 @@ each one changes user-visible behaviour.
    `:'<,'>Spotlight toggle` and `:'<,'>Spotlight here` are affected too. Fix:
    extend the end column to the end of its character (`vim.str_utf_end`) in both
    places.
-2. **`health.check()`'s last statement calls into the dependency it just
-   reported missing** (`health_spec.lua`). Without
-   `lib.nvim.bindings.usercmd.composer`, `:checkhealth spotlight` prints its
-   whole report and then dies with a stack trace at the unguarded
-   `require("lib.nvim.bindings.usercmd.composer").checkhealth("Spotlight")` — on
-   precisely the machine the error branch above it exists for. Fix: `pcall` it,
-   or gate it on the probe the `LIB_MODULES` loop already performed.
 3. **`ui.list.filter` cannot find a spotlight by its own text when it has no
    `origin`** (`ui_list_spec.lua`). The fields are walked with
    `ipairs({ item.hl, item.origin, item.text })`, and `ipairs` stops at the first

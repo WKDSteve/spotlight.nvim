@@ -233,7 +233,12 @@ function M.check()
     info(("sets: %d saved (%s)"):format(#set_names, table.concat(summaries, ", ")))
   end
 
-  require("lib.nvim.bindings.usercmd.composer").checkhealth("Spotlight")
+  -- Reported as missing above when it is: the report must not end in a stack
+  -- trace on the one machine that needs it.
+  local has_composer, composer = pcall(require, "lib.nvim.bindings.usercmd.composer")
+  if has_composer then
+    composer.checkhealth("Spotlight")
+  end
 end
 
 return M

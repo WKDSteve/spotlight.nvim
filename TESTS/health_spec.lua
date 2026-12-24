@@ -10,9 +10,7 @@
 --
 -- `vim.health` is replaced with a collector, so the report is asserted as data
 -- rather than rendered, and the check can be driven against a machine that is
--- deliberately missing dependencies. That is also how the pinned defect at the
--- bottom is reached: the "lib.nvim is missing" arm ends by calling into the
--- missing lib.nvim unconditionally.
+-- deliberately missing dependencies.
 
 local t = require("harness")
 
@@ -210,36 +208,29 @@ function M.run()
     t.eq("lib.nvim: and not as an error", has(no_logger, "error", "lib.nvim.logger"), false)
   end)
 
-  -- ---------- BUG: the "lib.nvim is missing" arm calls into lib.nvim ----------
+  -- ---------- the "lib.nvim is missing" arm must not call into lib.nvim ----------
   --
   -- `check()` reports a missing `usercmd.composer` as an error -- correctly, the
-  -- `:Spotlight` verb cannot exist without it -- and then, as its very last
-  -- statement, calls `require("lib.nvim.bindings.usercmd.composer").checkhealth
-  -- ("Spotlight")` with no guard at all. On the one machine the error arm exists
-  -- for, `:checkhealth spotlight` therefore dies with a stack trace instead of
-  -- finishing its report: the user is shown some of the diagnosis and then the
-  -- failure of the tool that was supposed to diagnose it.
-  --
-  -- This is the fourth repo in this campaign with the same shape (emojis.nvim,
-  -- gopath.nvim, diff.nvim). Fix: `pcall` the trailing call, or gate it on the
-  -- same probe the LIB_MODULES loop already performed. Pinned rather than fixed
-  -- because it changes what `:checkhealth` prints.
+  -- `:Spotlight` verb cannot exist without it -- and used to call into that very
+  -- module as its last statement, so the report ended in a stack trace on the one
+  -- machine the error arm exists for.
   t.without_modules({ COMPOSER }, function()
-    local broken, ok, err, trace = collect(false)
-    t.ok("BUG: the missing composer IS reported first", has(broken, "error", COMPOSER))
-    t.ok("BUG: and a good deal of the report was produced", #broken > 20)
-    t.eq("BUG: but check() then raises instead of returning", ok, false)
-    t.ok("BUG: raised from inside spotlight's own check()", (trace or ""):find("spotlight[/\\]health%.lua") ~= nil)
-    t.contains("BUG: naming the module it just reported as missing", err, COMPOSER)
-    -- The raise comes *after* health's own last line, which is what makes it
-    -- look like a complete report followed by an unexplained stack trace: the
-    -- composer's own `:checkhealth` section is simply missing.
-    t.ok("BUG: health's own report ran to its last line first", has(broken, "info", "sets:"))
-    t.contains("BUG: and nothing from the composer followed it", broken[#broken].msg, "sets:")
+    local missing, ok = collect(false)
+    t.ok("composer missing: it is reported as an error", has(missing, "error", COMPOSER))
+    t.eq("composer missing: check() returns instead of raising", ok, true)
+    t.contains("composer missing: the report runs to its last line", missing[#missing].msg, "sets:")
   end)
+  local called_for
+  t.with_modules({ [COMPOSER] = {
+    checkhealth = function(verb)
+      called_for = verb
+    end,
+  } }, function()
+    collect(false)
+  end)
+  t.eq("composer present: its own section is still asked for", called_for, "Spotlight")
 
-  -- Everything else missing at once is survivable -- it is only that one
-  -- trailing call that is not guarded.
+  -- Everything else missing at once is survivable too.
   t.without_modules({
     "lib.nvim.ui.list",
     "lib.nvim.store.project",
@@ -259,7 +250,7 @@ function M.run()
 
   -- ---------- a config module that will not load ----------
   -- The early return exists so `:checkhealth` says *that* rather than dying on
-  -- the next line, which is exactly the guard the pinned defect above is missing.
+  -- the next line, the same kind of guard the composer call above has.
   t.without_modules({ "spotlight.config" }, function()
     local broken_cfg, ok = collect(false)
     t.ok("check: a config module that fails to load does not take the report with it", ok)
