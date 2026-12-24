@@ -32,11 +32,30 @@ local M = {}
 --- confusing: the spotlight is plainly visible on screen, because `matchadd`
 --- does understand the pattern, while every count reads 0 and every list
 --- comes back empty.
+---
+--- **And whether its text is still there.** The point does not move with an
+--- edit, and `matchadd()` draws nothing once the text at it has changed. So the
+--- text is compared at the recorded position, the way the renderer does it; an
+--- undo that brings it back brings the match back, too.
 ---@param item Spotlight.Item
 ---@param bufnr integer
----@return boolean
-local function pinned_to(item, bufnr)
-  return item.scope == "buffer" and item.buf == bufnr
+---@return integer|nil len # Bytes matched at `item.col1`, nil when there is no match in `bufnr`.
+function M.pinned_len(item, bufnr)
+  if item.scope ~= "buffer" or item.buf ~= bufnr or not vim.api.nvim_buf_is_loaded(bufnr) then
+    return nil
+  end
+  local line = vim.api.nvim_buf_get_lines(bufnr, item.row1 - 1, item.row1, false)[1]
+  if not line or item.col1 > #line then
+    return nil
+  end
+  -- The case flag the item's own pattern starts with, then the text anchored to
+  -- the start of the rest of the line.
+  local re = pattern.compile(item.pattern:sub(1, 2) .. "\\V\\^" .. pattern.escape(item.text))
+  if not re then
+    return nil
+  end
+  local s, e = re:match_str(line:sub(item.col1))
+  return s and e or nil
 end
 
 ---@internal
@@ -84,10 +103,10 @@ end
 ---@return integer|nil count, integer lines_scanned
 function M.count(bufnr, item, max_lines)
   if item.scope == "buffer" then
-    -- One known point, or nothing. No scan can answer this -- see `pinned_to`.
+    -- One known point, or nothing. No scan can answer this -- see `pinned_len`.
     -- `1` for lines_scanned rather than `0`: the caller distinguishes "we did
     -- not look" (nil) from a real count, and this is a real count.
-    return pinned_to(item, bufnr) and 1 or 0, 1
+    return M.pinned_len(item, bufnr) and 1 or 0, 1
   end
   local total = vim.api.nvim_buf_line_count(bufnr)
   if total > max_lines then
@@ -210,7 +229,7 @@ end
 --- than bare patterns, which is what it takes to notice a buffer-scoped one.
 --- Global items still go through `M.matching_lines` unchanged -- one call,
 --- one pass over the buffer; pinned items are resolved from their recorded
---- position afterwards (see `pinned_to`) and merged in.
+--- position afterwards (see `pinned_len`) and merged in.
 ---
 --- "One entry per matching line" holds across the two sources, not only
 --- within the regex pass: a pinned line that a global pattern already
@@ -234,7 +253,7 @@ function M.matching_lines_for(bufnr, items, max_entries)
     if it.scope == "buffer" then
       -- A spotlight pinned to another buffer can never match in this one --
       -- the same guard `core.match` applies when rendering.
-      if pinned_to(it, bufnr) then
+      if M.pinned_len(it, bufnr) then
         pinned[#pinned + 1] = it
       end
     else
@@ -294,11 +313,11 @@ function M.matching_lines_by_item(bufnr, items, max_entries)
   local pinned = {}
   for _, item in ipairs(items) do
     if item.scope == "buffer" then
-      -- Not compilable into a working regex -- see `pinned_to`. Without this
+      -- Not compilable into a working regex -- see `pinned_len`. Without this
       -- the map silently loses its sign for every "this occurrence only"
       -- spotlight, which is the same defect `M.matching_lines_for` exists to
       -- avoid one module over.
-      if pinned_to(item, bufnr) then
+      if M.pinned_len(item, bufnr) then
         pinned[#pinned + 1] = item
       end
     else

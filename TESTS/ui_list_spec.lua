@@ -153,7 +153,7 @@ function M.run()
   -- ---------- labels ----------
   registry.set_locked(registry.all()[1].id, true)
   registry.set_line(registry.all()[2].id, true)
-  local pinned = registry.add_at({ text = "req=bbb", kind = "literal" }, { buf = bufnr, row1 = 2, col1 = 5 })
+  local pinned = registry.add_at({ text = "req=bbb", kind = "literal" }, { buf = bufnr, row1 = 2, col1 = 1 })
   local labelled = open_capturing("jump", nil)
   t.eq("open: the pinned item is listed too", #labelled.items, 3)
   t.contains("open: a locked item is tagged", labelled.items[1].lines[1], "(locked)")
