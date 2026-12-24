@@ -172,13 +172,6 @@ each one changes user-visible behaviour.
    `:'<,'>Spotlight toggle` and `:'<,'>Spotlight here` are affected too. Fix:
    extend the end column to the end of its character (`vim.str_utf_end`) in both
    places.
-3. **`ui.list.filter` cannot find a spotlight by its own text when it has no
-   `origin`** (`ui_list_spec.lua`). The fields are walked with
-   `ipairs({ item.hl, item.origin, item.text })`, and `ipairs` stops at the first
-   nil — so for every spotlight created in a buffer with no file on disk, index 2
-   is nil and `item.text` at index 3 is never examined. Only the
-   highlight-group name is left, which is the one field a user would never type.
-   Fix: walk a nil-tolerant list, or test the three fields explicitly.
 4. **The merged options table shares its sub-tables with `DEFAULTS`**
    (`config_edge_spec.lua`), although `DEFAULTS.lua` says "Never mutate it at
    runtime". `config.options.match` *is* `DEFAULTS.match`, down to the individual

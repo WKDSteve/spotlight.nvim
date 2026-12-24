@@ -71,30 +71,15 @@ function M.run()
   t.eq("filter: an item with no origin does not break the scan", #(list.filter(items, "logs/")), 2)
   t.eq("filter: no hit yields an empty list", #(list.filter(items, "nothing-like-this")), 0)
 
-  -- BUG: a spotlight with no `origin` cannot be found by its own text.
-  --
-  -- The fields are walked with `ipairs({ item.hl, item.origin, item.text })`,
-  -- and `ipairs` stops at the first nil. `origin` is nil for every spotlight
-  -- created in a buffer without a file on disk (a scratch buffer, a terminal,
-  -- `:Spotlight add` from the quickfix window) and for anything restored from a
-  -- snapshot that predates the field -- so for those, index 2 is nil and
-  -- `item.text` at index 3 is never examined at all. Only the highlight group
-  -- name is left, which is the one field the user would never think to type.
-  --
-  -- The visible symptom is `:Spotlight list <its own text>` answering "no
-  -- spotlight matching ..." about a spotlight that is plainly in the list.
-  -- Fix: walk a nil-tolerant list (or test the three fields explicitly) instead
-  -- of relying on `ipairs` over a table with a hole. Pinned rather than fixed:
-  -- it widens what the filter matches, which is user-visible behaviour.
+  -- `origin` is nil for every spotlight created in a buffer without a file on
+  -- disk and for anything restored from a snapshot that predates the field. Its
+  -- own text must find it all the same.
   t.eq("filter: an item WITH an origin is findable by its text", #(list.filter(items, "req=aaa")), 1)
-  t.eq("BUG: an item WITHOUT an origin is not findable by its text", #(list.filter(items, "other")), 0)
-  t.eq("BUG: ...although the very same item is findable by its highlight group", #(list.filter(items, "spotlight10")), 1)
-  t.eq("BUG: ...and by its slot number", #(list.filter(items, "10")), 1)
-  -- Proof that `origin` is the only thing standing in the way: give it one and
-  -- the text becomes matchable.
-  items[3].origin = "logs/scratch.log"
-  t.eq("BUG: giving the item an origin makes its text matchable again", #(list.filter(items, "other")), 1)
-  items[3].origin = nil
+  local no_origin = list.filter(items, "other")
+  t.eq("filter: an item WITHOUT an origin is findable by its text", #no_origin, 1)
+  t.eq("filter: ...and it is that item", no_origin[1] and no_origin[1].id, 3)
+  t.eq("filter: ...by its highlight group", #(list.filter(items, "spotlight10")), 1)
+  t.eq("filter: ...and by its slot number", #(list.filter(items, "10")), 1)
 
   -- A numeric query is *only* a slot query. The substring fallback would make
   -- "1" match slot 10 as well, through the "1" in its own group name.
@@ -218,8 +203,6 @@ function M.run()
   t.eq("on_select/jump: the cursor moved to the first occurrence", vim.api.nvim_win_get_cursor(0)[1], 1)
 
   -- A spotlight with no occurrence in this buffer reports rather than moving.
-  -- Given an explicit origin, because the filter cannot find it by text without
-  -- one -- see the pinned defect above.
   registry.add({ text = "nowhere-in-this-buffer", kind = "literal" }, { origin = "logs/absent.log" })
   local absent = open_capturing("jump", "nowhere")
   local seen_absent = {}
