@@ -88,6 +88,11 @@ function M.run()
   t.eq("filter: slot 1, not slot 10", by_slot[1].slot, 1)
   t.eq("filter: slot 10 is reachable by its own number", list.filter(items, "10")[1].slot, 10)
   t.eq("filter: a slot nobody uses yields nothing", #(list.filter(items, "7")), 0)
+  -- Lua reads these as numbers too, but nobody means a slot by them.
+  for _, text in ipairs({ "nan", "inf", "0x1f", "1e5", "3.0", "-1" }) do
+    local found = list.filter({ { id = 1, text = "at " .. text, slot = 1, hl = "Spotlight1", origin = "a.log" } }, text)
+    t.eq(("filter: %s is a text, not a slot"):format(text), #found, 1)
+  end
 
   -- ---------- the guards before the chooser opens ----------
   local nothing, no_items = open_capturing("jump", nil)
