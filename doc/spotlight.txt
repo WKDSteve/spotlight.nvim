@@ -43,7 +43,7 @@ What Neovim offers on its own does not cover it:
     the same buffer with no highlights.
   - |:match| has three slots, no list, and no persistence.
 
-Requires Neovim 0.9+, "WKDSteve/lib.nvim" and "WKDSteve/ui.nvim". No
+Requires Neovim 0.11+, "WKDSteve/lib.nvim" and "WKDSteve/ui.nvim". No
 Treesitter. No |TextChanged| or |CursorMoved| autocommand — see
 |spotlight-matchadd|.
 
