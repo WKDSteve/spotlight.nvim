@@ -46,6 +46,45 @@ function M.run()
   t.contains("word: gets \\< boundary", pattern.build(word, opts), "\\<error\\>")
   t.eq("literal: gets no boundary", pattern.build({ text = "1.2.3", kind = "literal" }, opts), "\\C\\V1.2.3")
 
+  -- ---------- a piece of a longer word is no token ----------
+  --
+  -- The number pattern stands before the generic one, so it used to take `10` out
+  -- of `abc10` -- with word boundaries, which cannot match there. Checked at every
+  -- cursor position, and the built pattern has to match where the token is.
+  for _, c in ipairs({
+    { "at abc10 now", "abc10" },
+    { "at 10abc now", "10abc" },
+    { "at a1b2 now", "a1b2" },
+    { "at foo_10 now", "foo_10" },
+    { "at -5ms now", "-5ms" },
+    { "took 10ms now", "10ms" },
+    { "took 3.5GB now", "3.5GB" },
+    { "at 0xFFul now", "0xFFul" },
+    { "id trace_0123456789abcdef x", "trace_0123456789abcdef" },
+    -- Whole tokens of the specific patterns, unchanged.
+    { "pid=31337 x", "31337" },
+    { "t=-5 x", "-5" },
+    { "t=1.5, x", "1.5" },
+    { "at 0x1f4a now", "0x1f4a" },
+    { "sha 0123456789abcdef0 x", "0123456789abcdef0" },
+    { "ip=192.168.1.42 x", "192.168.1.42" },
+    { "ip=192.168.1.42:8080 x", "192.168.1.42:8080" },
+    { "on 10.0.0.1_eth0 x", "10.0.0.1" },
+    { "id 550e8400-e29b-41d4-a716-446655440000 x", "550e8400-e29b-41d4-a716-446655440000" },
+    { "at 14:03:11.482 x", "14:03:11.482" },
+  }) do
+    local line, want = c[1], c[2]
+    t.fixture({ line })
+    local s = assert(line:find(want, 1, true))
+    for col = s, s + #want - 1 do
+      vim.api.nvim_win_set_cursor(0, { 1, col - 1 })
+      local got = cursor.token()
+      local label = ("whole word: %q, byte %d"):format(line, col)
+      t.eq(label, got and got.text, want)
+      t.eq(label .. ": matches there", got and vim.fn.match(line, pattern.build(got, opts)), s - 1)
+    end
+  end
+
   -- ---------- cursor outside any token ----------
   t.fixture({ "   " })
   vim.api.nvim_win_set_cursor(0, { 1, 1 })

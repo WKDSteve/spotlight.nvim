@@ -126,11 +126,15 @@ local function mask_letters(line)
 end
 
 ---@internal
---- Whether `text` at byte `col1` of `line` is a piece of a word that goes on with
---- a non-ASCII letter, as `%-?%d+` finds in `5µs`. A word-shaped piece gets word
---- boundaries that cannot match, and one that ends inside such a letter (`%w%w%w`
---- counts bytes) cannot match at all, so a later, broader pattern or `<cword>`
---- has to answer.
+--- Whether `text` at byte `col1` of `line` is only a piece of a longer word, as
+--- `%-?%d+` finds in `abc10`, `10ms` or `5µs`. Such a piece gets word boundaries
+--- that cannot match, and one that ends inside a non-ASCII letter (`%w%w%w` counts
+--- bytes) cannot match at all, so a later, broader pattern or `<cword>` has to
+--- answer.
+---
+--- Asked for word-shaped texts and signed numbers only. An IP or a timestamp
+--- glued to something else (`10.0.0.1_eth0`) is found as it is, and is what the
+--- specific patterns are there to pick out.
 ---@param masked string # The line from `mask_letters`.
 ---@param line string
 ---@param text string
@@ -138,13 +142,19 @@ end
 ---@return boolean
 local function is_fragment(masked, line, text, col1)
   local after = col1 + #text
-  local function letter(col, bytes)
-    return masked:sub(col, col) == "z" and line:sub(col, col):find(bytes) ~= nil
+  local function inside_letter(col)
+    return masked:sub(col, col) == "z" and line:sub(col, col):find("[\128-\191]") ~= nil
   end
-  if letter(col1, "[\128-\191]") or letter(after, "[\128-\191]") then
+  if inside_letter(col1) or inside_letter(after) then
     return true
   end
-  return kind_of(text) == "word" and (letter(col1 - 1, "[\128-\255]") or letter(after, "[\128-\255]"))
+  local function word_char(col)
+    return masked:sub(col, col):find("[%w_]") ~= nil
+  end
+  if kind_of(text) == "word" then
+    return word_char(col1 - 1) or word_char(after)
+  end
+  return text:find("^%-%d+$") ~= nil and word_char(after)
 end
 
 --- Resolve the token under the cursor in normal mode.
