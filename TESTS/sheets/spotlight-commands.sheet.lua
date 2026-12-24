@@ -3,7 +3,7 @@
 -- The rest of the commands and every key are covered by the specs (commands_spec, keymaps_press_spec, ...).
 -- Automated: sets save/list/switch/delete, persist status/on/off/default, winopt status/off/on/toggle (the
 -- window really loses its matches), list with its filter and its remove mode (the chooser is a recorder).
--- Not here: how the swatches and the chooser float look.
+-- Not here: the real chooser, its swatches and its keys (spotlight-list-float).
 return {
   id = "spotlight.commands",
   title = ":Spotlight sets, persist, winopt and list",
@@ -136,9 +136,5 @@ return {
       note = "choosing foo",
     },
     { expect = [[_G.texts() == "bar"]], note = "removes that spotlight" },
-  },
-  judge = { "the swatches in the list are the colors of the highlights in the text" },
-  manual = {
-    "`:Spotlight list` in the real chooser (ui.nvim): the float, the swatches and the keys inside it",
   },
 }

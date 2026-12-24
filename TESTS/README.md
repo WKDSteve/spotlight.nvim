@@ -67,7 +67,11 @@ is written to be independent of the others: a spec that drives `:Spotlight ...` 
 | `util_lib_spec.lua`        | Both arms of every `lib.nvim` accessor — the bridge and the native fallback.          |
 | `health_spec.lua`          | `:checkhealth spotlight`, including the machine it exists for: one with nothing installed. |
 | `usrcmds_help_spec.lua`    | The option float: every `:Spotlight` positional argument has a one-line text (own, type's or per-value), no trailing full stop. |
-| `sheets_spec.lua`          | The live checks of `TESTS/sheets/*.sheet.lua` in a child editor: `:Spotlight sets`, `persist`, `winopt` and `list` as a user types them. |
+| `sheets_spec.lua`          | The live checks of `TESTS/sheets/*.sheet.lua` in a child editor: every key and command as a user types them, and what the screen shows. |
+
+`spotlight-list-float.sheet.lua` opens the real chooser: `ui.kit.select` is lib.nvim's `lib.nvim.ui.kit.select`, the
+module ui.nvim hands on under that name, so ui.nvim itself is not needed. The other list sheets put a recorder there.
+What only a person can say stands in the `judge` lists of the sheets: whether the colors are easy to tell apart.
 
 ## Byte offsets
 
@@ -127,12 +131,12 @@ stays behind. Nothing else in the suite touches the real store.
 
 ## What is deliberately not tested here
 
-**Rendering.** Whether `matchadd()` produces the right pixels is Vim's business;
-the suite asserts that the *ledger* is right (`getmatches()` in each window, one
-entry per active spotlight, none left after a clear), which is the part this
-plugin owns. The chooser float is likewise exercised only through
-`ui.kit.select`'s own contract — `ui_list_spec.lua` asserts the item list handed
-to it, never a window.
+**Rendering, in the specs.** They assert that the *ledger* is right
+(`getmatches()` in each window, one entry per active spotlight, none left after
+a clear). What is drawn is the sheets' business: they read the cells of the
+screen, the colors of the words, the signs and the chooser float included.
+`ui_list_spec.lua` asserts the item list handed to `ui.kit.select`, never a
+window; the float is in `spotlight-list-float.sheet.lua`.
 
 **`lua/spotlight/@types/init.lua`.** Annotations only, no runtime code.
 
@@ -142,11 +146,11 @@ branch worth asserting, and `-u NONE` never sources it anyway.
 **`config/DEFAULTS.lua` as a data table.** Its *values* are asserted wherever
 they are the fallback a normalizer reaches for; the table itself carries no logic.
 
-**What `palette.apply()` looks like.** Its *call count* is asserted (zero during
-a render pass; one per slot on `ColorScheme` and on `OptionSet background`),
-because `nvim_set_hl` forces a full redraw and therefore belongs at
-config-build time rather than in a render path. Which colours land on screen is
-not this suite's business.
+**What `palette.apply()` looks like, in the specs.** Its *call count* is asserted
+(zero during a render pass; one per slot on `ColorScheme` and on `OptionSet
+background`), because `nvim_set_hl` forces a full redraw and therefore belongs at
+config-build time rather than in a render path. Which colors land on screen after
+a `:colorscheme` or a `:set background` is `spotlight-colorscheme.sheet.lua`.
 
 ## Defects this suite pins rather than fixes
 
