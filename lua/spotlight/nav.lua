@@ -18,6 +18,7 @@
 --- unrelated PID two lines down. Off any match, all spotlights are in scope.
 
 local config = require("spotlight.config")
+local count_mod = require("spotlight.core.count")
 local lib = require("spotlight.util.lib")
 local pattern = require("spotlight.core.pattern")
 local registry = require("spotlight.core.registry")
@@ -31,6 +32,10 @@ local M = {}
 --- with the cursor typically mid-token, even the `c` flag says no. One line's
 --- worth of `vim.regex` stepping settles it exactly, and costs nothing regardless
 --- of file size.
+---
+--- A "this occurrence only" spotlight is looked up instead (see
+--- `core.count.pinned_len`: `vim.regex` does not evaluate its position atoms). A
+--- whole-file spotlight on the same text comes first.
 ---@return Spotlight.Item|nil
 function M.under_cursor()
   local items = registry.all()
@@ -68,6 +73,16 @@ function M.under_cursor()
       end
     end
   end
+
+  local bufnr = vim.api.nvim_get_current_buf()
+  for _, item in ipairs(items) do
+    if item.scope == "buffer" and item.row1 == row0 + 1 and col0 >= item.col1 - 1 then
+      local len = count_mod.pinned_len(item, bufnr)
+      if len and col0 < item.col1 - 1 + len then
+        return item
+      end
+    end
+  end
   return nil
 end
 
@@ -86,7 +101,9 @@ local function nav_pattern(all_scopes)
   -- was to change the config and reload.
   if not all_scopes and config.get("nav.scope") == "auto" then
     local here = M.under_cursor()
-    if here then
+    -- Not to a "this occurrence only" spotlight: it has no further occurrence,
+    -- and the jump would never leave it for the next one.
+    if here and here.scope ~= "buffer" then
       -- "Auto narrowed to one spotlight" vs "searched them all" is the whole
       -- behavioral difference of `]k`, and it is invisible from the outside.
       lib.debug("nav: auto scope narrowed to the spotlight under the cursor", { text = here.text })
