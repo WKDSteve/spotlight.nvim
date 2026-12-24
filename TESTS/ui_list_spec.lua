@@ -229,6 +229,52 @@ function M.run()
   t.contains("on_select/jump: naming it", seen_absent[1].msg, "nowhere-in-this-buffer")
   registry.remove(registry.find_by_text("nowhere-in-this-buffer").id)
 
+  -- ---------- on_select after another window was entered ----------
+  do
+    local api = vim.api
+    vim.cmd("silent! only")
+    local asked_win, asked_buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
+    api.nvim_win_set_cursor(asked_win, { 3, 2 })
+    local late = open_capturing("jump", "req=bbb")
+    vim.cmd("split")
+    local visited = t.fixture({ "x", "x", "x", "req=bbb here too" })
+    local other_win = api.nvim_get_current_win()
+    api.nvim_win_set_cursor(other_win, { 2, 0 })
+    local function undisturbed(what)
+      t.eq("on_select/late: " .. what .. ": the focus stays", api.nvim_get_current_win(), other_win)
+      t.eq("on_select/late: " .. what .. ": the visited buffer stays", api.nvim_win_get_buf(other_win), visited)
+      t.eq("on_select/late: " .. what .. ": its cursor stays", api.nvim_win_get_cursor(other_win)[1], 2)
+    end
+
+    late.on_select(late.items[1])
+    t.eq("on_select/late: the jump is in the window of the list", api.nvim_win_get_cursor(asked_win)[1], 2)
+    undisturbed("jump")
+
+    local function select_noting()
+      local notes = {}
+      ---@diagnostic disable-next-line: duplicate-set-field
+      vim.notify = function(msg)
+        notes[#notes + 1] = tostring(msg)
+      end
+      late.on_select(late.items[1])
+      vim.notify = saved_notify
+      return table.concat(notes, "|")
+    end
+    api.nvim_win_set_cursor(asked_win, { 3, 0 })
+    local later = api.nvim_create_buf(true, false)
+    api.nvim_buf_set_lines(later, 0, -1, false, { "y", "req=bbb" })
+    api.nvim_win_set_buf(asked_win, later)
+    t.contains("on_select/late: another buffer there is reported", select_noting(), "not jumped to req=bbb")
+    t.eq("on_select/late: ...and not searched", api.nvim_win_get_cursor(asked_win)[1], 1)
+    undisturbed("other buffer")
+
+    api.nvim_win_close(asked_win, true)
+    t.contains("on_select/late: a closed window is reported", select_noting(), "not jumped to req=bbb")
+    undisturbed("closed")
+
+    api.nvim_win_set_buf(other_win, asked_buf)
+  end
+
   local lock = open_capturing("lock", "req=aaa")
   t.eq("on_select/lock: not locked to begin with", registry.find_by_text("req=aaa").locked, nil)
   lock.on_select(lock.items[1])

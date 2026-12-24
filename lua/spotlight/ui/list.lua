@@ -140,6 +140,7 @@ function M.open(mode, filter)
 
   local list_opts = config.get("list")
   local bufnr = vim.api.nvim_get_current_buf()
+  local winid = vim.api.nvim_get_current_win()
   local loaded_scope = list_opts.count_scope == "loaded"
   local entries = {}
   local counted, any_partial = true, false
@@ -219,7 +220,18 @@ function M.open(mode, filter)
         end
         return
       end
-      if not nav.goto_first(item) then
+      -- The list stays open while another window is visited: the jump belongs to the one it was opened from.
+      if not vim.api.nvim_win_is_valid(winid) or vim.api.nvim_win_get_buf(winid) ~= bufnr then
+        lib.notify(
+          ("not jumped to %s: the window the list was opened from is closed or shows another buffer"):format(item.text),
+          vim.log.levels.WARN
+        )
+        return
+      end
+      local found = vim.api.nvim_win_call(winid, function()
+        return nav.goto_first(item)
+      end)
+      if not found then
         lib.notify(("no occurrence of %s in this buffer"):format(item.text), vim.log.levels.WARN)
       end
     end,
