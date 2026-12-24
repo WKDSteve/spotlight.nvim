@@ -4,7 +4,8 @@
 --
 -- The plugin runs for real on a small file in a temp directory. ui.nvim is not on the runtimepath (the
 -- health spec depends on that), so `ui.kit.select`, which `:Spotlight list` opens, is a recorder: the
--- option table it was handed is what counts (`_G.chooser`).
+-- option table it was handed is what counts (`_G.chooser`). `_G.boot(nil, true)` puts the real chooser there:
+-- ui.nvim's `ui.kit.select` is only the name of lib.nvim's `lib.nvim.ui.kit.select`, and lib.nvim is here.
 
 vim.o.swapfile = false
 vim.opt.shortmess:append("I")
@@ -90,16 +91,42 @@ function _G.at()
   return pos[1] .. ":" .. pos[2]
 end
 
+---The current window as a float: its title, or nil when it is no float.
+---@return string|nil
+function _G.float_title()
+  local cfg = vim.api.nvim_win_get_config(0)
+  if cfg.relative == "" then
+    return nil
+  end
+  local out = {}
+  for _, chunk in ipairs(type(cfg.title) == "table" and cfg.title or {}) do
+    out[#out + 1] = chunk[1]
+  end
+  return table.concat(out)
+end
+
+---The rows of the current window's buffer as "text count", joined with "|" (the swatch and the padding dropped).
+---@return string
+function _G.shown()
+  local out = {}
+  for _, line in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
+    out[#out + 1] = vim.trim((line:gsub("%s+", " ")))
+  end
+  return table.concat(out, "|")
+end
+
 ---Open a small file as the current buffer, set the plugin up and stub the chooser.
 ---@param dir string|nil where the file lives; default a fresh temp directory. A directory that must outlive
 ---the editor (a `restart` step deletes the old editor's temp directory) is passed here; an existing file
 ---there is kept as it is.
-function _G.boot(dir)
-  package.loaded["ui.kit.select"] = {
-    open = function(opts)
-      _G.chooser = opts
-    end,
-  }
+---@param real_chooser boolean|nil true: `:Spotlight list` opens the real float instead of the recorder
+function _G.boot(dir, real_chooser)
+  package.loaded["ui.kit.select"] = real_chooser and require("lib.nvim.ui.kit.select")
+    or {
+      open = function(opts)
+        _G.chooser = opts
+      end,
+    }
   _G.dir = dir or vim.fn.tempname()
   vim.fn.mkdir(_G.dir, "p")
   _G.file = _G.dir .. "/a.txt"
