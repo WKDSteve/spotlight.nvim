@@ -55,6 +55,9 @@ local exceptions = {}
 ---@type { call: fun(), cancel: fun() }|nil
 local saver = nil
 
+--- Whether `M.load` has run in this session.
+local loaded = false
+
 ---@internal
 --- The `lib.nvim.store.project` module, or nil when lib.nvim is unavailable.
 ---@return table|nil
@@ -170,6 +173,7 @@ function M.load()
   if config.get("persist.enable") ~= true then
     return 0
   end
+  loaded = true
   local s = store()
   if not s then
     return 0
@@ -218,6 +222,14 @@ function M.load()
     exceptions = vim.tbl_count(exceptions),
   })
   return restored
+end
+
+--- Whether the snapshot was already loaded in this session. A load replaces the
+--- active spotlights, so a later `setup()` must not repeat it over the ones made
+--- since.
+---@return boolean
+function M.is_loaded()
+  return loaded
 end
 
 --- Set the persistence decision for one file.
