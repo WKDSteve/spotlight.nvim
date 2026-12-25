@@ -98,6 +98,13 @@ function M.check()
     info("which-key not found — mappings still carry their own descriptions")
   end
 
+  -- `spotlight.hover` registers nothing without it, and says nothing about it.
+  if pcall(require, "hover.registry") then
+    ok("hover.nvim detected — a spotlighted token has a hover preview")
+  else
+    info("hover.nvim not found — no hover preview on a spotlighted token")
+  end
+
   -- ---------- config ----------
   start("spotlight.nvim: configuration")
   local cfg_ok, config = pcall(require, "spotlight.config")
