@@ -172,9 +172,6 @@ each one changes user-visible behaviour.
    therefore indents one column past every other entry in a composed menu, and
    the icon column that exists for exactly this goes unused.
 
-Two further things are pinned as *documented behaviour* rather than as defects:
-`spotlight.setup()` is idempotent for the autocmds, the keymaps and the palette,
-but `persist.setup()` appends a registry change listener every time it runs, with
-no way to unsubscribe (`autocmds_spec.lua`); and `hover.token_at` knows letters, but
-not CJK or emoji, so a spotlighted token of those never gets a hover count
-(`multibyte_spec.lua`).
+One further thing is pinned as *documented behaviour* rather than as a defect:
+`hover.token_at` knows letters, but not CJK or emoji, so a spotlighted token of
+those never gets a hover count (`multibyte_spec.lua`).

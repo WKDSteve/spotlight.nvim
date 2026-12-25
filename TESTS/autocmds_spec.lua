@@ -12,7 +12,7 @@
 -- Also the two questions a second `setup()` answers: whether the augroups are
 -- genuinely cleared (they are -- `util.lib.augroup` resolves the id through
 -- `augroup.create.clear`, not the name), and whether anything else accumulates
--- (the registry change listener does).
+-- (the registry change listener must not).
 
 local t = require("harness")
 
@@ -367,15 +367,7 @@ function M.run()
   registry.clear()
   autocmds.setup(config.options)
 
-  -- ---------- what a second full setup() does accumulate ----------
-  --
-  -- The autocmds and the keymaps are clean (above, and commands_spec); the
-  -- registry change listener is not. `persist.setup()` calls
-  -- `registry.on_change` unconditionally and there is no unsubscribe, so each
-  -- `spotlight.setup()` adds one more subscriber and every later change fans out
-  -- to all of them. Harmless today -- they share one debounce handle, so the
-  -- disk is still written once -- but it is unbounded, and the only reason it
-  -- stays invisible is that `setup()` is normally called once.
+  -- ---------- a repeated full setup() subscribes to the registry once ----------
   local saves = 0
   local real_save = persist.save
   ---@diagnostic disable-next-line: duplicate-set-field
@@ -388,13 +380,13 @@ function M.run()
   saves = 0
   registry.add({ text = "aaa", kind = "literal" })
   local after_one = saves
-  t.ok("listener: one registry change notifies at least once", after_one >= 1)
+  t.eq("listener: one registry change asks for one save", after_one, 1)
   api.setup()
   api.setup()
   registry.clear()
   saves = 0
   registry.add({ text = "aaa", kind = "literal" })
-  t.eq("listener: two more setup() calls add two more subscribers for the same change", saves, after_one + 2)
+  t.eq("listener: two more setup() calls add no further subscriber", saves, 1)
   persist.save = real_save
 
   registry.clear()
