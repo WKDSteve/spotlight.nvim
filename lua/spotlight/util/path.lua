@@ -6,10 +6,10 @@
 --- file is closed, and the point of the exception is that it survives
 --- reopening the same file.
 ---
---- Cross-platform: paths are normalized to forward slashes and the root prefix
---- is compared case-insensitively on Windows, where `C:\Repos\x` and
---- `c:\repos\x` are the same file and would otherwise produce two different
---- exception keys.
+--- Cross-platform: paths are normalized to forward slashes and compared
+--- case-insensitively on Windows, where `C:\Repos\x` and `c:\repos\x` are the
+--- same file and would otherwise be two different exception keys. A key keeps the
+--- case it was made with; whoever compares two of them does it through `M.fold`.
 
 local lib = require("spotlight.util.lib")
 
@@ -36,6 +36,15 @@ end
 local function slashes(p)
   p = (p:gsub("\\", "/"))
   return (p:gsub("/+$", ""))
+end
+
+--- `key` in the form in which two keys of the same file are equal: lowercased on
+--- Windows, unchanged everywhere else. For comparing only, never for showing or
+--- storing. `tolower()` rather than `string.lower`, which leaves umlauts alone.
+---@param key string
+---@return string
+function M.fold(key)
+  return is_windows() and vim.fn.tolower(key) or key
 end
 
 --- The project root for the current working directory: the git root when there
@@ -73,12 +82,12 @@ function M.buffer_key(bufnr)
 
   local abs = slashes(vim.fn.fnamemodify(name, ":p"))
   local root = M.root()
-  local a, r = abs, root
-  if is_windows() then
-    a, r = abs:lower(), root:lower()
-  end
-  if r ~= "" and a:sub(1, #r + 1) == r .. "/" then
-    return abs:sub(#root + 2)
+  if root ~= "" then
+    -- Cut by characters: the two cases of a letter may differ in bytes.
+    local n = vim.fn.strchars(root)
+    if M.fold(vim.fn.strcharpart(abs, 0, n + 1)) == M.fold(root .. "/") then
+      return vim.fn.strcharpart(abs, n + 1)
+    end
   end
   -- Outside the project: keep the absolute path. The exception still works for
   -- this file, it simply is not portable to another checkout — which matches

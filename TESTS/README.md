@@ -37,6 +37,7 @@ is written to be independent of the others: a spec that drives `:Spotlight ...` 
 | `persist_spec.lua`         | The per-file exception semantics, and the config layer's validation/fallbacks.       |
 | `persist_instances_spec.lua` | Several instances on one project: none loses what another one saved.                 |
 | `persist_store_spec.lua`   | The store round trip: what `save_now` writes, what `load` accepts, `flush`, `status`. |
+| `key_case_spec.lua`        | File keys on Windows: one file in several cases, and older snapshots that hold such entries. |
 | `hardening_spec.lua`       | Security-model limits and config validation for adversarial/oversized input.        |
 | `config_edge_spec.lua`     | The remaining normalizers, `get()`'s dot path, and the options/DEFAULTS aliasing.    |
 | `commands_spec.lua`        | Every `:Spotlight` route, the facade actions, and the preset keymaps.                |
