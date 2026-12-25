@@ -392,6 +392,66 @@ function M.run()
   api.import({})
   t.eq("partial: an import ends it", sets.missing("big"), 0)
 
+  -- The question does not block: a yes does not cover what changed meanwhile.
+  local during
+  vim.api.nvim_list_uis = function()
+    return { {} }
+  end
+  local ok_race, err_race = pcall(t.with_modules, {
+    ["lib.nvim.ui.dialog"] = {
+      yesno = function(_, _, cb)
+        during()
+        cb(true)
+      end,
+    },
+  }, function()
+    for what, change in pairs({
+      ["a clear"] = registry.clear,
+      ["an import"] = function()
+        api.import({ { text = "other", kind = "literal", slot = 1 } })
+      end,
+      ["a removal"] = function()
+        registry.toggle({ text = "p1", kind = "literal" })
+      end,
+    }) do
+      again()
+      during = change
+      local notes = t.notifications(function()
+        vim.cmd("Spotlight sets save big")
+      end)
+      t.eq("partial/race: " .. what .. " during the question keeps the set", sets.count("big"), 2)
+      t.contains("partial/race: " .. what .. " is reported", notes[#notes] and notes[#notes].msg, "not saved")
+    end
+  end)
+  vim.api.nvim_list_uis = real_uis
+  assert(ok_race, err_race)
+
+  -- The sets belong to a project: one of the same name elsewhere is another set.
+  again()
+  local home = vim.fn.getcwd()
+  local elsewhere = vim.fn.tempname()
+  vim.fn.mkdir(elsewhere, "p")
+  local ok_dir, err_dir = pcall(function()
+    vim.cmd.cd(vim.fn.fnameescape(elsewhere))
+    t.eq("partial/project: no set of that name here", sets.missing("big"), 0)
+    t.eq("partial/project: saved without a question", (api.sets_save("big")), true)
+    api.sets_delete("big")
+  end)
+  vim.cmd.cd(vim.fn.fnameescape(home))
+  assert(ok_dir, err_dir)
+  t.eq("partial/project: the first project still warns", sets.missing("big"), 1)
+
+  -- What another instance added to the set is seen by a switch.
+  api.clear()
+  local store = require("lib.nvim.store.project")
+  t.eq("other instance: the set is cached", sets.count("big"), 2)
+  local on_disk = store.load("spotlight/sets")
+  table.insert(on_disk.sets.big, { text = "p9", kind = "literal", slot = 3 })
+  store.save("spotlight/sets", on_disk)
+  api.sets_switch("big")
+  t.eq("other instance: its entry is loaded", registry.count(), 3)
+  again()
+
   -- Onto an empty list where nothing fits, the whole set is at stake.
   registry.clear()
   config.setup({ match = { max_text_len = 1 } })

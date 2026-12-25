@@ -637,7 +637,8 @@ asks: it returns false and the number of missing entries, unless called as
 This lasts until the spotlights are cleared, another set is switched to or
 imported, or the missing ones are all active again; saving under another name
 does not end it. It is kept for the session only: after a restart, saving
-overwrites without asking.
+overwrites without asking. If the spotlights or the set change while the
+question is open, a Yes saves nothing and says so.
 
 Switching to an unknown or mistyped name is refused outright — a no-op, not
 data loss — since the active registry would otherwise be fully replaced by
