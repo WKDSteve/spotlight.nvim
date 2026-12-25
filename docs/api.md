@@ -171,7 +171,9 @@ cannot inject a pattern. It announces itself like a set switch (one
 `User SpotlightChanged`, reasons `clear` + `restore`) and updates the project's
 own persisted snapshot. `import({})` clears. A list whose locked spotlights hold
 every palette slot while it has others as well is refused with a message: it
-returns 0 and the active spotlights stay.
+returns 0 plus the reason as a second value, and the active spotlights stay.
+Check that second value before you treat the active spotlights as the imported
+list: 0 alone also means that the list was empty.
 
 ### `spotlight.origin_path(origin)`
 

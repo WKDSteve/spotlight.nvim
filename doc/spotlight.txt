@@ -780,7 +780,7 @@ that stores them itself; `spotlight.import(items)` clears the active spotlights
 and restores such a list (exclusive, every field re-validated, one
 `SpotlightChanged` with the reasons `clear` + `restore`), returning how many
 came back; a list with a lock on every slot and further spotlights is refused
-(|spotlight-lock|). Pinned ("this occurrence only") spotlights and those created in a
+(|spotlight-lock|): 0 plus the reason, and the active ones stay. Pinned ("this occurrence only") spotlights and those created in a
 file with `persist off` are not exported. A plugin that manages case folders
 keeps one such list per case.
 
