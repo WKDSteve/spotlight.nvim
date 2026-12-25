@@ -104,10 +104,15 @@ or `:Spotlight list lock` instead.
 
 | Command | Args | Description |
 | --- | --- | --- |
-| `:Spotlight sets save` | `{name}` | Save the active spotlights as a named set (overwrites), without those created in a file with `persist off` |
+| `:Spotlight sets save` | `{name}` | Save the active spotlights as a named set (overwrites), without those created in a file with `persist off`. Asks after a partial switch; `:Spotlight!` does not |
 | `:Spotlight sets switch` | `{name}` | Clear the active spotlights and restore a saved set |
 | `:Spotlight sets delete` | `{name}` | Delete a saved set (active spotlights untouched) |
 | `:Spotlight sets list` | — | List every saved set and how many spotlights it holds |
+
+If a `switch` could not load all of a set, saving under the same name would
+drop the rest, so `save` first asks and says how many entries are missing (the
+default is No). `:Spotlight! sets save {name}` saves without asking. Without a
+UI nothing is asked and nothing is saved.
 
 `switch` and `delete` tab-complete from the names that currently exist.
 A set that does not fit as a whole (see

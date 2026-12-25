@@ -450,13 +450,19 @@ end
 --- exists. Buffer-scoped ("this occurrence only") spotlights are excluded,
 --- the same as regular persistence, and so are those created in a file with
 --- `persist off`; the report counts the latter.
+---
+--- A set that was switched to only in part is not overwritten without the rest of
+--- it: that returns false, the number of missing entries, and warns. This function
+--- never asks (`:Spotlight sets save` does); `force` overwrites.
 ---@param name string
+---@param opts? { force?: boolean }
 ---@return boolean ok
-function M.sets_save(name)
-  local ok, err, left_out = sets.save(name)
+---@return integer|nil missing
+function M.sets_save(name, opts)
+  local ok, err, left_out, missing = sets.save(name, opts)
   if not ok then
     report(err or "could not save the set", vim.log.levels.WARN)
-    return false
+    return false, missing
   end
   local n = sets.count(name) or 0
   local rest = (left_out or 0) > 0 and (" — %d left out, created in a file with 'persist off'"):format(left_out) or ""
@@ -477,7 +483,7 @@ function M.sets_switch(name)
   if rejected then
     local hint = "clear the active spotlights first to load what fits"
     if restored > 0 then
-      hint = "the saved set still has them, until you save under its name"
+      hint = "the saved set still has them; saving under its name asks first"
     elseif registry.count() == 0 then
       -- Nothing was active, so there is nothing to clear: none of the set fits.
       hint = "nothing of it fits, the saved set is unchanged"

@@ -33,6 +33,12 @@ local VERSION = 1
 ---@type table<string, Spotlight.StoredItem[]>|nil
 local cache = nil
 
+--- The set the active spotlights are only a part of: what a switch could not
+--- load of it. Session-only, and void once the list is cleared (which a later
+--- switch or an import does, too), so there is nothing to unset.
+---@type { name: string, texts: string[], clears: integer }|nil
+local partial = nil
+
 ---@internal
 --- The `lib.nvim.store.project` module, or nil when lib.nvim is unavailable.
 ---@return table|nil
@@ -147,24 +153,76 @@ function M.count(name)
   return items and #items or nil
 end
 
+---@internal
+--- How many entries saving `items` under `name` would drop from that set because
+--- a switch could not load them. An entry that is no longer in the stored set, or
+--- that is among `items` again, does not count.
+---@param name string
+---@param items Spotlight.StoredItem[]
+---@return integer
+local function dropped(name, items)
+  if not partial or partial.name ~= name or partial.clears ~= registry.clear_count() then
+    return 0
+  end
+  local stored, kept = {}, {}
+  for _, s in ipairs(loaded()[name] or {}) do
+    if type(s) == "table" and type(s.text) == "string" then
+      stored[s.text] = true
+    end
+  end
+  for _, item in ipairs(items) do
+    kept[item.text] = true
+  end
+  local n = 0
+  for _, text in ipairs(partial.texts) do
+    if stored[text] and not kept[text] then
+      n = n + 1
+    end
+  end
+  return n
+end
+
+--- How many entries `M.save(name)` would drop because a switch to `name` could
+--- not load them; 0 when it would save without asking.
+---@param name string
+---@return integer
+function M.missing(name)
+  invalidate()
+  return dropped(name, M.export())
+end
+
 --- Snapshot the current registry under `name`, overwriting it if a set by
 --- that name already exists. Buffer-scoped ("this occurrence only")
 --- spotlights are excluded, the same as the main persistence snapshot and
 --- for the same reason — a line/column pin can't meaningfully belong to a
 --- saved set any more than it can survive a restart. Spotlights created in a
 --- file with `persist off` are left out as well, as in `M.export`.
+---
+--- Refused, unless `opts.force` is set, when `name` was switched to only in part
+--- and the save would drop the rest of it. Never asks: asking is the caller's job.
 ---@param name string|nil An invalid name is refused, not raised on.
+---@param opts? { force?: boolean }
 ---@return boolean ok
 ---@return string|nil err
 ---@return integer|nil left_out How many were left out because of `persist off`.
-function M.save(name)
+---@return integer|nil missing Set only for that refusal: how many entries the save would drop.
+function M.save(name, opts)
   if type(name) ~= "string" or name == "" then
     return false, "a set needs a name"
   end
   invalidate()
   local items = M.export()
+  local missing = dropped(name, items)
+  if missing > 0 and not (opts and opts.force) then
+    local how = "overwrite with ':Spotlight! sets save %s' or { force = true }"
+    local err = ("%d of set '%s' did not fit at the switch and would be dropped — " .. how):format(missing, name, name)
+    return false, err, nil, missing
+  end
   loaded()[name] = items
   local ok, err = save_cache()
+  if ok and partial and partial.name == name then
+    partial = nil
+  end
   return ok, err, #registry.snapshot() - #items
 end
 
@@ -250,7 +308,15 @@ function M.switch(name)
   -- Re-validated as untrusted input by registry.restore (inside `import`),
   -- exactly like persist.load's own snapshot — this file is the same class of
   -- hand-editable on-disk JSON.
-  return M.import(items)
+  local restored, err, rejected = M.import(items)
+  if rejected then
+    local texts = {}
+    for i, r in ipairs(rejected) do
+      texts[i] = r.item.text
+    end
+    partial = { name = name, texts = texts, clears = registry.clear_count() }
+  end
+  return restored, err, rejected
 end
 
 --- Delete the named set. Never touches the active registry.

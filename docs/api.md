@@ -77,7 +77,7 @@ extra wiring.
 
 | Function | Mode | Returns | Description |
 | --- | --- | --- | --- |
-| `spotlight.sets_save(name)` | any | `boolean` | Save the active spotlights as a named set (overwrites), without those created in a file with `persist off` |
+| `spotlight.sets_save(name, opts?)` | any | `boolean, integer?` | Save the active spotlights as a named set (overwrites), without those created in a file with `persist off`. After a partial switch to `name` it returns `false` and the number of missing entries unless `opts.force`; it never asks |
 | `spotlight.sets_switch(name)` | any | `boolean` | Clear the active spotlights and restore a saved set |
 | `spotlight.sets_delete(name)` | any | `boolean` | Delete a saved set |
 | `spotlight.sets_list()` | any | `nil` | Report every saved set and its spotlight count |

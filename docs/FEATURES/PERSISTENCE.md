@@ -53,7 +53,15 @@ loss — since the active registry is otherwise fully replaced. So is a set that
 does not fit as a whole (its locked spotlights hold every palette slot, or it
 exceeds `match.max` or `match.max_text_len`) while spotlights are active. After
 `:Spotlight clear` the switch loads what fits and names the rest; the saved set
-keeps all of it until you save under its name. Persisted
+keeps all of it. Saving under that name would drop the rest, so
+`:Spotlight sets save` then asks first, naming how many entries are missing
+(default No); `:Spotlight! sets save` does not ask, and `sets_save(name)` in Lua
+never asks but refuses unless given `{ force = true }`. This lasts until the
+spotlights are cleared, another set is switched to or imported, or the missing
+ones are all active again; saving under another name does not end it. It is kept
+for the session only: after a restart, saving overwrites without asking.
+
+Persisted
 under a second, independent project key (`spotlight/sets`, alongside the
 main `spotlight/state`), written synchronously on every `save`/`switch`/
 `delete` rather than debounced, since these are rare, deliberate commands

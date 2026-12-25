@@ -61,6 +61,33 @@ local function range_text(r)
   return text, nil, scol
 end
 
+---@internal
+--- `:Spotlight sets save`: ask (default No) before a save that would drop what a
+--- switch could not load; `!` saves without asking. Without a UI there is nobody
+--- to ask, so the API refuses and says why.
+---@param name string
+---@param bang boolean
+---@return nil
+local function save_set(name, bang)
+  local api = require("spotlight")
+  if bang then
+    api.sets_save(name, { force = true })
+    return
+  end
+  local missing = require("spotlight.sets").missing(name)
+  local dialog = require("spotlight.util.lib").try_require("lib.nvim.ui.dialog")
+  if missing == 0 or #vim.api.nvim_list_uis() == 0 or not (dialog and dialog.yesno) then
+    api.sets_save(name)
+    return
+  end
+  local question = ("%d of set '%s' did not fit at the switch and would be dropped. Overwrite it?"):format(missing, name)
+  dialog.yesno(question, "overwrite", function(yes)
+    if yes then
+      api.sets_save(name, { force = true })
+    end
+  end, { kind = "warn" })
+end
+
 --- Create the `:Spotlight` verb.
 ---@return nil
 function M.setup()
@@ -359,9 +386,10 @@ function M.setup()
       {
         path = { "sets", "save" },
         args = { { name = "name", type = "STRING", desc = "Name for the set (an existing one is overwritten)" } },
-        desc = "Save the active spotlights as a named set (overwrites if it already exists)",
+        bang = true,
+        desc = "Save the active spotlights as a named set (overwrites; asks after a partial switch, ! does not)",
         run = function(ctx)
-          api.sets_save(ctx.args.name)
+          save_set(ctx.args.name, ctx.bang)
         end,
       },
 
