@@ -125,7 +125,11 @@ local function does_not_fit()
   for _, case in ipairs({
     { 0, false, "clear the active spotlights first" },
     { n, true, "the saved set still has them" },
+    { 0, false, "nothing of it fits", empty = true },
   }) do
+    if case.empty then
+      registry.clear()
+    end
     sets.switch = function()
       return case[1], "why", { { item = nine[1], reason = "why" } }
     end
