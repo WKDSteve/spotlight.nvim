@@ -559,6 +559,9 @@ local function assign_slots(list, claimed)
   end
 end
 
+--- Why a spotlight got no slot.
+local NO_SLOT = "every palette slot is locked"
+
 ---@internal
 --- What `M.restore` would bring back next to `kept`, and with which slots.
 ---
@@ -568,9 +571,14 @@ end
 --- type checks, the length cap, dedup, and the count cap. The regex is rebuilt from
 --- `text` rather than read from the file, which is what makes a crafted snapshot
 --- unable to inject a pattern.
+---
+--- Garbage and a repeated text are dropped without a word: nothing is lost with
+--- them. A real spotlight that does not come back is in `rejected`.
 ---@param stored Spotlight.StoredItem[]
 ---@param kept Spotlight.Item[]
----@return { item: Spotlight.StoredItem, slot: integer }[] entries, string[] without_slot
+---@return { item: Spotlight.StoredItem, slot: integer }[] entries
+---@return string[] without_slot
+---@return Spotlight.Rejected[] rejected # In the order of `stored`; includes those without a slot.
 local function plan(stored, kept)
   local max = config.get("match.max")
   local max_len = config.get("match.max_text_len")
@@ -583,30 +591,35 @@ local function plan(stored, kept)
       claimed[item.slot] = true
     end
   end
-  local list = {}
+  local all, list = {}, {}
   for _, s in ipairs(stored) do
-    if
-      type(s) == "table"
-      and type(s.text) == "string"
-      and s.text ~= ""
-      and #s.text <= max_len
-      and not seen[s.text]
-      and #list + #kept < max
-    then
+    if type(s) == "table" and type(s.text) == "string" and s.text ~= "" and not seen[s.text] then
       seen[s.text] = true
-      list[#list + 1] = { item = s, locked = s.locked == true, wanted = s.slot }
+      local entry = { item = s, locked = s.locked == true, wanted = s.slot }
+      all[#all + 1] = entry
+      if #s.text > max_len then
+        entry.reason = ("longer than match.max_text_len (%d bytes)"):format(max_len)
+      elseif #list + #kept >= max then
+        entry.reason = ("match.max (%d) is reached"):format(max)
+      else
+        list[#list + 1] = entry
+      end
     end
   end
   assign_slots(list, claimed)
-  local entries, without_slot = {}, {}
-  for _, entry in ipairs(list) do
+  local entries, without_slot, rejected = {}, {}, {}
+  for _, entry in ipairs(all) do
     if entry.slot then
       entries[#entries + 1] = entry
     else
-      without_slot[#without_slot + 1] = entry.item.text
+      if not entry.reason then
+        entry.reason = NO_SLOT
+        without_slot[#without_slot + 1] = entry.item.text
+      end
+      rejected[#rejected + 1] = { item = vim.deepcopy(entry.item), reason = entry.reason }
     end
   end
-  return entries, without_slot
+  return entries, without_slot, rejected
 end
 
 --- Replace the whole list from a restored snapshot, without firing the change
@@ -624,14 +637,15 @@ end
 ---
 --- A stored spotlight comes back with its own slot, unless a locked one holds it:
 --- then with another that is not locked. When every slot is locked it does not come
---- back (see `M.unplaceable`), and a current one in that position stays as it is.
+--- back (see `M.rejected`), and a current one in that position stays as it is.
 ---@param stored Spotlight.StoredItem[]
 ---@param opts? { keep?: boolean }
 ---@return integer restored
 ---@return string[] without_slot # The texts there was no unlocked slot for.
+---@return Spotlight.Rejected[] rejected # Every stored spotlight that did not come back.
 function M.restore(stored, opts)
   local kept = opts and opts.keep and items or {}
-  local entries, without_slot = plan(stored, kept)
+  local entries, without_slot, rejected = plan(stored, kept)
   match.clear()
   items = {}
   palette.reset()
@@ -680,27 +694,51 @@ function M.restore(stored, opts)
   end
   match.apply_all(items, config.get("match.priority"))
   events.changed("restore", true)
-  return restored, without_slot
+  return restored, without_slot, rejected
 end
 
 --- What to tell the user about spotlights that got no slot.
----@param texts string[] # As `M.restore` and `M.unplaceable` return them.
+---@param texts string[] # As `M.restore` returns them.
 ---@return string
 function M.no_slot_message(texts)
   local shown = table.concat(texts, ", ", 1, math.min(#texts, 3))
   if #texts > 3 then
     shown = ("%s and %d more"):format(shown, #texts - 3)
   end
-  return ("every palette slot is locked, none left for: %s — unlock one or add a color (palette.colors)"):format(shown)
+  return ("%s, none left for: %s — unlock one or add a color (palette.colors)"):format(NO_SLOT, shown)
 end
 
---- The texts of `stored` that an exclusive restore could not give a slot, because
---- the locked spotlights in the list hold all of them. Changes nothing: for a
+--- What an exclusive restore of `stored` would leave out. Changes nothing: for a
 --- caller that must know before it gives up the current spotlights.
 ---@param stored Spotlight.StoredItem[]
----@return string[]
-function M.unplaceable(stored)
-  return select(2, plan(stored, {}))
+---@return Spotlight.Rejected[]
+function M.rejected(stored)
+  return (select(3, plan(stored, {})))
+end
+
+--- One line for the user about spotlights that were left out, by reason.
+---@param rejected Spotlight.Rejected[]
+---@return string
+function M.rejected_message(rejected)
+  local order, by_reason = {}, {}
+  for _, entry in ipairs(rejected) do
+    local texts = by_reason[entry.reason]
+    if not texts then
+      texts = {}
+      by_reason[entry.reason] = texts
+      order[#order + 1] = entry.reason
+    end
+    -- One rejected for its length must not fill the screen.
+    local text = entry.item.text:gsub("%c", " ")
+    texts[#texts + 1] = #text > 40 and vim.fn.strcharpart(text, 0, 40) .. "…" or text
+  end
+  local parts = {}
+  for _, reason in ipairs(order) do
+    local texts = by_reason[reason]
+    local more = #texts > 3 and (" and %d more"):format(#texts - 3) or ""
+    parts[#parts + 1] = ("%s: %s%s"):format(reason, table.concat(texts, ", ", 1, math.min(#texts, 3)), more)
+  end
+  return ("%d spotlight%s left out — %s"):format(#rejected, #rejected == 1 and "" or "s", table.concat(parts, "; "))
 end
 
 --- Serialize the current list for persistence. `kind` is the item's own, not

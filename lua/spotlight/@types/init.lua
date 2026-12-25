@@ -108,6 +108,11 @@
 --- it means exactly the same thing after a restart.
 ---@field line boolean|nil
 
+--- A spotlight that `import` or a set switch left out, and why.
+---@class Spotlight.Rejected
+---@field item Spotlight.StoredItem # A copy of the entry as it was given.
+---@field reason string
+
 --- What the resolver decided the token under the cursor is. Drives whether the
 --- generated regex gets word boundaries: a bare `<cword>` fallback wants them
 --- (`error` should not match `errors`), a structured log token must not have

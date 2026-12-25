@@ -99,7 +99,7 @@ extra wiring.
 | `spotlight.spotlights(opts?)` | any | `Spotlight.PublicItem[]` | A detached snapshot of the registry — for a status line, a scripted check, or a plugin that mirrors the spotlights elsewhere |
 | `spotlight.colors()` | any | `Spotlight.SlotColor[]` | The palette as the editor renders it, one entry per slot |
 | `spotlight.export()` | any | `Spotlight.StoredItem[]` | The active spotlights as plain, JSON-able data — what a set holds — for a host that stores them itself |
-| `spotlight.import(items)` | any | `integer` | Clear the active spotlights and restore `items` (exclusive, re-validated); returns how many came back |
+| `spotlight.import(items)` | any | `integer, string\|nil, Spotlight.Rejected[]\|nil` | Clear the active spotlights and restore `items` (exclusive, re-validated); returns how many came back and, **if some did not fit**, why and which. With a second value, do not save the active list back over `items` ([why](#an-import-that-did-not-fit)) |
 | `spotlight.origin_path(origin)` | any | `string\|nil` | The absolute, slash-normalized path an exported item's `origin` points at (resolved against the current project root); nil for a missing/empty origin |
 
 `spotlights()` and `colors()` are read-only, and the field names below are part of
@@ -169,11 +169,41 @@ and every field is re-validated like a persisted snapshot (type checks, length
 cap, dedup, count cap, the regex rebuilt from `text`), so a hand-edited file
 cannot inject a pattern. It announces itself like a set switch (one
 `User SpotlightChanged`, reasons `clear` + `restore`) and updates the project's
-own persisted snapshot. `import({})` clears. A list whose locked spotlights hold
-every palette slot while it has others as well is refused with a message: it
-returns 0 plus the reason as a second value, and the active spotlights stay.
-Check that second value before you treat the active spotlights as the imported
-list: 0 alone also means that the list was empty.
+own persisted snapshot. `import({})` clears.
+
+#### An import that did not fit
+
+`import` loads what fits and leaves out the rest: a spotlight for which every
+palette slot is locked, one beyond `match.max`, one longer than
+`match.max_text_len`. A locked slot is never given away to make room.
+
+```lua
+local restored, err, rejected = spotlight.import(items)
+```
+
+| Value | Everything came back | Something was left out |
+| --- | --- | --- |
+| `restored` | how many | how many came back (can be 0) |
+| `err` | `nil` | one sentence for the user, already reported unless `notify = false` |
+| `rejected` | `nil` | `{ item, reason }` for each one left out, in the order of `items`; never empty |
+
+> **If `err` is set, do not bind.** A plugin that keeps writing the active
+> spotlights to the place `items` came from must not do so after an incomplete
+> import: the active list is only a part of `items`, and the next save would
+> delete the rejected ones for good. Release an older binding as well, since the
+> active spotlights no longer belong to it either.
+
+```lua
+unbind() -- before the import: its SpotlightChanged must not reach the old place
+local _, err = spotlight.import(items)
+if not err then
+  bind(place)
+end
+```
+
+`restored` alone does not tell: 0 also means that the list was empty. Entries that
+are no spotlight (no text, not a table) and repeated texts are dropped without an
+`err`.
 
 ### `spotlight.origin_path(origin)`
 
