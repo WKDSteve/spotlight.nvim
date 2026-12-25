@@ -212,7 +212,9 @@ end
 ---@return integer
 function M.clamp(slot)
   local n = M.size()
-  if type(slot) ~= "number" or n == 0 then
+  -- Not finite (`1e999` decodes to infinity): the arithmetic below would give NaN,
+  -- which no table takes as a key.
+  if type(slot) ~= "number" or n == 0 or slot - slot ~= 0 then
     return 1
   end
   return (math.floor(slot) - 1) % n + 1
