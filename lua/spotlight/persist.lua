@@ -35,6 +35,13 @@
 --- Otherwise `:Spotlight persist off` would not survive a restart, which would
 --- make the setting pointless.
 ---
+--- ## The same file in another case (Windows)
+---
+--- An exception applies to its file however the path is spelled there:
+--- `exceptions` holds one entry per file, in the case it was first written in, and
+--- is only read and written through `find_key`. A snapshot from before that was so
+--- can hold more than this allows; `upgraded` brings it into this form.
+---
 --- ## Several instances on one project
 ---
 --- They share the file, and none of them sees the others' spotlights while it
@@ -91,6 +98,37 @@ local function store()
   return nil
 end
 
+---@internal
+--- The key under which `tbl` holds the file `key` names, or `key` itself when it
+--- holds none. The same file can be there in another case on Windows.
+---@param tbl table<string, boolean>
+---@param key string
+---@return string
+local function find_key(tbl, key)
+  if tbl[key] ~= nil then
+    return key
+  end
+  local folded = path.fold(key)
+  for other in pairs(tbl) do
+    if path.fold(other) == folded then
+      return other
+    end
+  end
+  return key
+end
+
+---@internal
+--- The explicit decision `tbl` holds for the file `key` names.
+---@param tbl table<string, boolean>
+---@param key string|nil
+---@return boolean|nil # nil: no override.
+local function lookup(tbl, key)
+  if type(key) ~= "string" then
+    return nil
+  end
+  return tbl[find_key(tbl, key)]
+end
+
 --- Effective persist decision for a spotlight whose origin is `key`.
 --- An explicit override wins; otherwise `persist.default` applies. A spotlight
 --- with no origin (created in a scratch buffer, or restored from an older
@@ -98,8 +136,9 @@ end
 ---@param key string|nil
 ---@return boolean
 function M.persists(key)
-  if key ~= nil and exceptions[key] ~= nil then
-    return exceptions[key]
+  local override = lookup(exceptions, key)
+  if override ~= nil then
+    return override
   end
   return config.get("persist.default") == true
 end
@@ -108,7 +147,7 @@ end
 ---@param key string|nil
 ---@return boolean
 function M.has_override(key)
-  return key ~= nil and exceptions[key] ~= nil
+  return lookup(exceptions, key) ~= nil
 end
 
 --- The current exception table (read-only by contract). Diagnostics and health.
@@ -118,14 +157,53 @@ function M.exceptions()
 end
 
 ---@internal
---- The well-formed entries of a stored exception table.
+--- The well-formed entries of a stored exception table, one per file. Where two
+--- cases of one path contradict each other, the decision that departs from
+--- `persist.default` stays: the other one only repeats what applies anyway.
 ---@param stored any
 ---@return table<string, boolean>
 local function valid_exceptions(stored)
-  local out = {}
+  local keys = {}
   for key, value in pairs(type(stored) == "table" and stored or {}) do
     if type(key) == "string" and type(value) == "boolean" then
-      out[key] = value
+      keys[#keys + 1] = key
+    end
+  end
+  table.sort(keys)
+  local default = config.get("persist.default") == true
+  local out = {}
+  for _, key in ipairs(keys) do
+    local known = find_key(out, key)
+    if out[known] == nil or out[known] == default then
+      out[known] = stored[key]
+    end
+  end
+  return out
+end
+
+---@internal
+--- The stored spotlights of a snapshot, fit for the comparison of today.
+---
+--- Older versions applied an exception to the exact case of its path only, so the
+--- file may hold spotlights of the same file in another case, which the exception would
+--- now drop. They were written with the rules of their time and are not to be
+--- lost: they stay, without the origin that ties them to the exception. A snapshot
+--- that says `keys_ignore_case` was written by today's rules and has none.
+---@param data table # The stored snapshot; not changed.
+---@return any[]
+local function upgraded(data)
+  local list = data.spotlights
+  if data.keys_ignore_case == true or type(data.persist_exceptions) ~= "table" then
+    return list
+  end
+  local merged = valid_exceptions(data.persist_exceptions)
+  local out = {}
+  for i, item in ipairs(list) do
+    out[i] = item
+    local origin = type(item) == "table" and item.origin
+    if type(origin) == "string" and data.persist_exceptions[origin] ~= false and lookup(merged, origin) == false then
+      out[i] = vim.tbl_extend("force", {}, item)
+      out[i].origin = nil
     end
   end
   return out
@@ -154,13 +232,13 @@ end
 local function merged_exceptions(stored)
   local out = vim.deepcopy(stored)
   for key, value in pairs(exceptions) do
-    if synced.exceptions[key] ~= value then
-      out[key] = value
+    if lookup(synced.exceptions, key) ~= value then
+      out[find_key(out, key)] = value
     end
   end
   for key in pairs(synced.exceptions) do
-    if exceptions[key] == nil then
-      out[key] = nil
+    if lookup(exceptions, key) == nil then
+      out[find_key(out, key)] = nil
     end
   end
   return out
@@ -235,7 +313,7 @@ function M.save_now()
   local kept, by_text, dropped = own_items()
   -- Without a file (none yet, cleared, unreadable) the own list is all there is.
   if stored and type(stored.spotlights) == "table" then
-    kept = merged_items(stored.spotlights, kept, by_text)
+    kept = merged_items(upgraded(stored), kept, by_text)
   end
   -- What the exception model actually did, which is the part users report as
   -- "my spotlights did not come back".
@@ -258,6 +336,7 @@ function M.save_now()
     version = VERSION,
     spotlights = kept,
     persist_exceptions = exceptions,
+    keys_ignore_case = path.fold("A") == "a" or nil,
   }
   -- The store answers `false, err` for a write that failed; it does not raise.
   local ok, saved, err = pcall(s.save, STORE_KEY, snapshot)
@@ -340,7 +419,7 @@ function M.load()
   -- flipped in the user's config since the snapshot was written, and the
   -- current setting is the one that should decide.
   local allowed, in_file = {}, {}
-  for _, item in ipairs(data.spotlights) do
+  for _, item in ipairs(upgraded(data)) do
     if type(item) == "table" then
       if M.persists(item.origin) then
         allowed[#allowed + 1] = item
@@ -381,7 +460,7 @@ end
 ---@param value boolean|nil # nil clears the override, falling back to `persist.default`.
 ---@return nil
 function M.set_exception(key, value)
-  exceptions[key] = value
+  exceptions[find_key(exceptions, key)] = value
   M.save()
 end
 

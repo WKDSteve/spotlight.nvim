@@ -89,6 +89,7 @@
 ---@field version integer
 ---@field spotlights Spotlight.StoredItem[]
 ---@field persist_exceptions table<string, boolean>
+---@field keys_ignore_case boolean|nil # True: written with file keys compared case-insensitively (Windows).
 
 --- A spotlight as written to disk. Deliberately narrower than
 --- `Spotlight.Item`: ids are session-local and the regex is re-derived from

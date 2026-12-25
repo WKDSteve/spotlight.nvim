@@ -112,6 +112,13 @@ retroactively.
 Per-file exception and origin keys are project-relative paths normalized to
 forward slashes and compared case-insensitively on Windows, where
 `C:\Repos\x` and `c:\repos\x` name the same file and would otherwise produce
-two different exception entries.
+two different exception entries. A key is stored and shown in the case it was
+first recorded in.
+
+State saved by an older version may hold one file in several cases. It still
+loads, and the entries are merged: where two exceptions for the same file
+contradict each other, the one that differs from `persist.default` stays. A
+stored spotlight that such an exception did not cover before is kept; it only
+loses its origin.
 
 - **Module:** `util/path.lua`

@@ -573,7 +573,8 @@ Per file:
     :Spotlight persist status   " what applies here, and why
 <
 The override is recorded against the project-relative file path, not the buffer
-number, so it survives closing and reopening the file.
+number, so it survives closing and reopening the file. On Windows it applies to
+the file in whatever case its path is written.
 
                                                          *spotlight-exception*
 What a per-file exception suppresses, precisely: spotlights are session-global
