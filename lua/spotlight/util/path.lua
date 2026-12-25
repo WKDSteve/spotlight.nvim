@@ -44,7 +44,11 @@ end
 ---@param key string
 ---@return string
 function M.fold(key)
-  return is_windows() and vim.fn.tolower(key) or key
+  if not is_windows() then
+    return key
+  end
+  -- A hand-edited state file can hold a NUL, which `tolower()` raises on.
+  return key:find("\0", 1, true) and key:lower() or vim.fn.tolower(key)
 end
 
 --- The project root for the current working directory: the git root when there

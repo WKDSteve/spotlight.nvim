@@ -170,6 +170,13 @@ local function old_snapshots()
     t.eq(name .. ": and they come back once more", texts(registry.all()), "one,two")
   end
 
+  -- A NUL in a hand-edited file must not keep the rest from coming back.
+  windows = true
+  old_state({ ["Logs/App.log"] = false }, { one = "logs\0X.log", two = "logs/other.log" })
+  local loads, nul_registry = pcall(start)
+  t.eq("a NUL in an origin: the file loads", loads, true)
+  t.eq("a NUL in an origin: all come back", loads and texts(nul_registry.all()), "one,two")
+
   -- A session that never loaded the file merges it all the same.
   old_state({ ["Logs/App.log"] = false }, { one = "logs/app.log" })
   local registry, persist = start()

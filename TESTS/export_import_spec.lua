@@ -85,8 +85,14 @@ function M.run()
   t.eq("import: invalid and duplicate entries are dropped", n, 1)
   t.eq("import: only the valid one is active", registry.count(), 1)
 
+  -- `1e999` in the file decodes to infinity.
+  local raised_not, got = pcall(api.import, vim.json.decode('[{"text":"far","slot":1e999},{"text":"near","slot":2}]'))
+  t.eq("import: a slot that is not finite does not raise", raised_not, true)
+  t.eq("import: ... and both come back", got, 2)
+
   -- ---------- import: empty / non-list clears ----------
   t.eq("import: an empty list clears", api.import({}), 0)
+  t.eq("import: ... which is no refusal", select(2, api.import({})), nil)
   t.eq("import: ... leaving nothing", registry.count(), 0)
   registry.add({ text = "x", kind = "literal" })
   t.eq("import: nil clears too", api.import(nil), 0)
