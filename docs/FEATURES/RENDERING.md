@@ -42,8 +42,9 @@ by round-robin the same way an in-use one is, but it stays skipped even once
 every other slot fills up and reuse becomes unavoidable: it is never handed
 to a *different* spotlight, only ever kept by the one that locked it.
 When every slot is locked there is none to give: adding or toggling on another
-spotlight is refused with a message, and so is an import or a set switch whose
-own locks leave no slot for the rest of it. A project's saved spotlights still
+spotlight is refused with a message. An import whose own locks leave no slot for
+the rest of it loads what fits and reports what it left out; a set switch does so
+only when no spotlight is active, and otherwise changes nothing. A project's saved spotlights still
 load at startup; one without a slot is named and stays in the saved state.
 Locking doesn't move a spotlight to a new slot, it just stops the one it
 already has from being taken later. The lock survives persistence (it is

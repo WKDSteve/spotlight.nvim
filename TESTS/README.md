@@ -49,7 +49,7 @@ is written to be independent of the others: a spec that drives `:Spotlight ...` 
 | `list_count_scope_spec.lua`| `list.count_scope = "loaded"`: multi-buffer counting, config validation.            |
 | `qf_all_spec.lua`          | `:Spotlight qf all`: multi-buffer quickfix, the global entry cap.                    |
 | `dotrepeat_spec.lua`       | `.` after the normal-mode toggle: fresh re-resolution, not a captured closure.       |
-| `lock_spec.lua`            | Per-slot lock: no way in hands out a locked slot, snapshot/restore, the all-locked refusal. |
+| `lock_spec.lua`            | Per-slot lock: no way in hands out a locked slot, snapshot/restore, the all-locked refusal, an import or set that does not fit. |
 | `yank_spec.lua`            | `:Spotlight yank`: register content, truncation, the facade convention.             |
 | `sets_spec.lua`            | Spotlight sets: exclusive save/switch/delete, the unknown-name no-op guard.         |
 | `map_spec.lua`             | Occurrence density: extmark placement, idempotent re-show, no live recompute.       |

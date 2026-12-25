@@ -467,10 +467,19 @@ end
 --- Clear the active spotlights and restore the named set. Destructive by
 --- design — the previous state is discarded, not merged — so the report says
 --- so plainly rather than leaving that to be discovered the hard way.
+---
+--- A set that does not fit as a whole is only loaded, as far as it fits, when no
+--- spotlight is active; otherwise nothing changes.
 ---@param name string
----@return boolean ok
+---@return boolean ok # Whether the active spotlights were switched.
 function M.sets_switch(name)
-  local restored, err = sets.switch(name)
+  local restored, err, rejected = sets.switch(name)
+  if rejected then
+    local hint = restored > 0 and "the saved set still has them, until you save under its name"
+      or "clear the active spotlights first to load what fits"
+    report(("set '%s', %d loaded: %s — %s"):format(name, restored, err, hint), vim.log.levels.WARN)
+    return restored > 0
+  end
   if err then
     report(err, vim.log.levels.WARN)
     return false
@@ -667,19 +676,26 @@ end
 --- merged, and every field is re-validated. Announced like a set switch (one
 --- `User SpotlightChanged`, reasons `clear` + `restore`).
 ---
---- A list whose locked spotlights hold every palette slot while it has others as
---- well is refused with a message: 0 plus the reason, and the active spotlights
---- stay. A host that ties the active list to a place of its own must check the
---- reason: 0 alone also means "cleared, nothing came back".
+--- What fits is loaded. A spotlight that does not (every palette slot locked,
+--- `match.max`, `match.max_text_len`) is left out, reported and returned.
+---
+--- WARNING for a host that keeps saving the active spotlights to where `items` came
+--- from: with `err` set it must NOT bind them to that place, and has to release a
+--- binding it still holds. The active list is only a part of `items`, so the next
+--- save would delete the rejected ones for good:
+---
+---   local restored, err, rejected = spotlight.import(items)
+---   if err then -- incomplete: show it, but never write it back
 ---@param items Spotlight.StoredItem[]
 ---@return integer restored
----@return string|nil err # Set only when the import was refused.
+---@return string|nil err # Set exactly when something was left out; do not bind then.
+---@return Spotlight.Rejected[]|nil rejected # `{ item, reason }` each; nil without `err`, never empty.
 function M.import(items)
-  local restored, err = sets.import(items)
+  local restored, err, rejected = sets.import(items)
   if err then
     report(err, vim.log.levels.WARN)
   end
-  return restored, err
+  return restored, err, rejected
 end
 
 --- The absolute, slash-normalized path an `origin` of an exported item points

@@ -12,6 +12,134 @@ local t = require("harness")
 
 local M = {}
 
+--- Eight locked spotlights and a ninth: an import and a set switch.
+local function does_not_fit()
+  local registry = require("spotlight.core.registry")
+  local sets = require("spotlight.sets")
+  local api = require("spotlight")
+  local n = require("spotlight.core.palette").size()
+
+  local function active()
+    local out = {}
+    for _, item in ipairs(registry.all()) do
+      out[#out + 1] = ("%s@%d"):format(item.text, item.slot)
+    end
+    return table.concat(out, ",")
+  end
+  -- The one that has to go comes first: its place in the list gives it no slot.
+  local nine = { { text = "ninth", slot = 1, kind = "word", origin = "logs/a.log" } }
+  local eight = {}
+  for i = 1, n do
+    nine[#nine + 1] = { text = ("l%d"):format(i), slot = i, kind = "literal", locked = true }
+    eight[i] = ("l%d@%d"):format(i, i)
+  end
+  local fits = table.concat(eight, ",")
+  local given = vim.deepcopy(nine)
+
+  registry.clear()
+  registry.add({ text = "old", kind = "literal" })
+  local restored, err, rejected
+  local said = t.notifications(function()
+    restored, err, rejected = api.import(nine)
+  end)
+  t.eq("import/9 of 8: what fits is counted", restored, n)
+  t.eq("import/9 of 8: and active, each with its slot", active(), fits)
+  t.contains("import/9 of 8: err says why", err, "every palette slot is locked: ninth")
+  t.eq("import/9 of 8: one is rejected", rejected and #rejected, 1)
+  local first = rejected and rejected[1] or {}
+  t.ok("import/9 of 8: it is returned as given", vim.deep_equal(first.item, given[1]))
+  t.eq("import/9 of 8: with the reason", first.reason, "every palette slot is locked")
+  t.eq("import/9 of 8: one message", #said, 1)
+  t.eq("import/9 of 8: which is err", said[1] and (said[1].msg:find(err or "?", 1, true) ~= nil), true)
+  if first.item then
+    first.item.text = "changed"
+  end
+  t.ok("import/9 of 8: the list handed in is not touched", vim.deep_equal(nine, given))
+
+  -- The rejected ones make up the rest of the list, whatever the reason.
+  local config = require("spotlight.config")
+  config.setup({ match = { max = 2, max_text_len = 50 } })
+  local long = ("ä"):rep(30)
+  t.notifications(function()
+    restored, err, rejected = api.import({
+      { text = long, slot = 1 },
+      { text = "a", slot = 1 },
+      { text = 42 },
+      { text = "b", slot = 2 },
+      { text = "a", slot = 3 },
+      { text = "c", slot = 3 },
+    })
+  end)
+  t.eq("import/limits: what fits", restored, 2)
+  t.eq("import/limits: the others, garbage and repeats aside", rejected and #rejected, 2)
+  t.contains("import/limits: the length is named", rejected and rejected[1].reason, "match.max_text_len")
+  t.contains("import/limits: the count is named", rejected and rejected[2].reason, "match.max (2)")
+  t.contains("import/limits: both are in the message", err, "match.max (2) is reached: c")
+  config.setup()
+
+  -- Everything fits: nothing to detect.
+  local whole = { api.import({ { text = "a", slot = 1, locked = true }, { text = "b", slot = 1 } }) }
+  t.eq("import/fits: all come back", whole[1], 2)
+  t.eq("import/fits: no err", whole[2], nil)
+  t.eq("import/fits: no rejected", whole[3], nil)
+
+  -- ---------- the same list as a set ----------
+  local file = { version = 1, sets = { nine = nine } }
+  local writes = 0
+  local store = {
+    root = function()
+      return "/proj/fake"
+    end,
+    load = function(key)
+      return key == "spotlight/sets" and vim.deepcopy(file) or nil
+    end,
+    save = function(key)
+      writes = writes + (key == "spotlight/sets" and 1 or 0)
+      return true
+    end,
+    clear = function() end,
+  }
+  package.loaded["spotlight.sets"] = nil
+  local fresh = require("spotlight.sets")
+  package.loaded["spotlight.sets"] = sets
+  t.with_modules({ ["lib.nvim.store.project"] = store }, function()
+    local before = active()
+    restored, err, rejected = fresh.switch("nine")
+    t.eq("switch/9 of 8: nothing is loaded over active ones", restored, 0)
+    t.eq("switch/9 of 8: they stay", active(), before)
+    t.contains("switch/9 of 8: err says why", err, "every palette slot is locked: ninth")
+    t.eq("switch/9 of 8: what does not fit is returned", rejected and #rejected, 1)
+
+    registry.clear()
+    restored, err, rejected = fresh.switch("nine")
+    t.eq("switch/9 of 8: onto an empty list what fits comes back", restored, n)
+    t.eq("switch/9 of 8: with its slots", active(), fits)
+    t.contains("switch/9 of 8: err says why again", err, "every palette slot is locked: ninth")
+    t.eq("switch/9 of 8: and what was left out", rejected and rejected[1].item.text, "ninth")
+    t.eq("switch/9 of 8: the saved set has all of it", fresh.count("nine"), n + 1)
+    t.eq("switch/9 of 8: and was not written", writes, 0)
+  end)
+
+  -- The facade says which of the two it was.
+  local switch = sets.switch
+  for _, case in ipairs({
+    { 0, false, "clear the active spotlights first" },
+    { n, true, "the saved set still has them" },
+  }) do
+    sets.switch = function()
+      return case[1], "why", { { item = nine[1], reason = "why" } }
+    end
+    local result
+    said = t.notifications(function()
+      result = api.sets_switch("nine")
+    end)
+    t.eq(("sets_switch/%d loaded: the result"):format(case[1]), result, case[2])
+    t.contains(("sets_switch/%d loaded: the message"):format(case[1]), said[1] and said[1].msg, case[3])
+  end
+  sets.switch = switch
+  registry.clear()
+end
+
 function M.run()
   local config = require("spotlight.config")
   local registry = require("spotlight.core.registry")
@@ -76,11 +204,6 @@ function M.run()
     ["toggle_here_at"] = function()
       return api.toggle_here_at("aaa", pos)
     end,
-    ["import"] = function()
-      local list = registry.snapshot()
-      list[#list + 1] = { text = "overflow", slot = 1, kind = "literal" }
-      return api.import(list) > 0
-    end,
   }) do
     local result
     local said = t.notifications(function()
@@ -91,15 +214,6 @@ function M.run()
     t.contains(("lockall/%s: that names the reason"):format(name), said[1] and said[1].msg, "every palette slot is locked")
     t.ok(("lockall/%s: nothing changed"):format(name), vim.deep_equal(registry.all(), before))
   end
-  -- A host has to tell a refusal from an empty list: both restore 0.
-  local overfull = registry.snapshot()
-  overfull[#overfull + 1] = { text = "overflow", slot = 1, kind = "literal" }
-  local count, reason
-  t.notifications(function()
-    count, reason = api.import(overfull)
-  end)
-  t.eq("lockall/import: 0 restored", count, 0)
-  t.contains("lockall/import: the reason is returned", reason or "", "every palette slot is locked")
   t.eq("lockall: an explicit slot is refused as well", registry.add({ text = "x", kind = "literal" }, { slot = 2 }), nil)
   t.eq(
     "lockall: removing an active one still works by toggle",
@@ -202,7 +316,7 @@ function M.run()
     persist.flush()
   end)
 
-  registry.clear()
+  does_not_fit()
 
   -- ---------- snapshot / restore round-trip ----------
   local kept = registry.add({ text = "persisted-lock", kind = "literal" })

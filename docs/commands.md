@@ -110,6 +110,10 @@ or `:Spotlight list lock` instead.
 | `:Spotlight sets list` | — | List every saved set and how many spotlights it holds |
 
 `switch` and `delete` tab-complete from the names that currently exist.
+A set that does not fit as a whole (see
+[locking a slot](FEATURES/RENDERING.md#locking-a-palette-slot)) replaces nothing
+while spotlights are active; after `:Spotlight clear` it loads what fits.
+
 Switching to an unknown name is a refused no-op rather than a clear, because
 the active registry is otherwise fully replaced.
 

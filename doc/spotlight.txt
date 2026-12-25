@@ -627,7 +627,10 @@ tab-complete from the names that currently exist.
 
 Switching to an unknown or mistyped name is refused outright — a no-op, not
 data loss — since the active registry would otherwise be fully replaced by
-nothing.
+nothing. So is a set that does not fit as a whole (its locked spotlights hold
+every palette slot, or it exceeds `match.max` or `match.max_text_len`) while
+spotlights are active. After `:Spotlight clear` the switch loads what fits and
+names the rest; the saved set keeps all of it until you save under its name.
 
 Persisted under a second, independent |lib.nvim.store.project| key
 (`spotlight/sets`, alongside the main `spotlight/state` used by
@@ -672,9 +675,10 @@ has become the one you always look for. A locked slot is skipped by
 round-robin the same way an in-use one is, but stays skipped even once every
 other slot fills up and reuse becomes unavoidable: it is never handed to a
 different spotlight. When every slot is locked, adding another spotlight is
-refused with a message and changes nothing; so is an import or a set switch
-whose own locks leave no slot for the rest of it. At startup such a spotlight
-is named and stays in the saved state. Locking does not move a spotlight to a new slot, only
+refused with a message and changes nothing. An import whose own locks leave no
+slot for the rest of it loads what fits and reports what it left out; a set
+switch does so only when no spotlight is active, and otherwise changes nothing.
+At startup such a spotlight is named and stays in the saved state. Locking does not move a spotlight to a new slot, only
 stops it from losing the one it already has. The lock is part of the
 persisted snapshot, so it survives a restart.
 
@@ -779,8 +783,21 @@ the token was made as, even while `match.word_boundaries` is off), for a plugin
 that stores them itself; `spotlight.import(items)` clears the active spotlights
 and restores such a list (exclusive, every field re-validated, one
 `SpotlightChanged` with the reasons `clear` + `restore`), returning how many
-came back; a list with a lock on every slot and further spotlights is refused
-(|spotlight-lock|): 0 plus the reason, and the active ones stay. Pinned ("this occurrence only") spotlights and those created in a
+came back. What does not fit is left out (every slot locked, |spotlight-lock|;
+`match.max`; `match.max_text_len`) and returned: >lua
+
+    local restored, err, rejected = spotlight.import(items)
+<
+`err` is nil when everything came back, else a sentence for the user; `rejected`
+is then a list of `{ item, reason }`, otherwise nil.
+
+IMPORTANT: a plugin that keeps writing the active spotlights to the place
+`items` came from must NOT do so when `err` is set, and must release an older
+binding. The active list is then only a part of `items`: the next save would
+delete the rejected ones for good. `restored` alone does not tell, since 0 also
+means an empty list.
+
+Pinned ("this occurrence only") spotlights and those created in a
 file with `persist off` are not exported. A plugin that manages case folders
 keeps one such list per case.
 

@@ -197,9 +197,10 @@ end
 --- crafted list cannot inject a pattern or exceed the caps. A non-list value
 --- clears and restores nothing.
 ---
---- Refused, with the active spotlights untouched, when the locked spotlights of the
---- list hold every palette slot and there are others in it: those would have to be
---- given a locked slot, or be lost.
+--- What does not fit (every palette slot locked, `match.max`, `match.max_text_len`)
+--- is left out and returned; the rest is loaded. No locked slot is given away for it.
+--- The active spotlights are then NOT the whole list: a caller that keeps saving
+--- them where `items` came from would delete the rejected ones there.
 ---
 --- Writes the main persisted snapshot afterwards: `registry.restore`
 --- deliberately does not fire the change listeners ("a load is not a user
@@ -207,17 +208,18 @@ end
 --- later, unrelated registry change -- a reopen right after could resurrect the
 --- pre-import state instead.
 ---@param items Spotlight.StoredItem[]|nil
----@return integer restored, string|nil err
+---@return integer restored
+---@return string|nil err # Set exactly when something was left out.
+---@return Spotlight.Rejected[]|nil rejected # What was left out; nil without `err`, never empty.
 function M.import(items)
   local list = type(items) == "table" and items or {}
-  local without_slot = registry.unplaceable(list)
-  if #without_slot > 0 then
-    return 0, registry.no_slot_message(without_slot)
-  end
   registry.clear()
-  local restored = registry.restore(list)
+  local restored, _, rejected = registry.restore(list)
   persist.save_now()
-  return restored, nil
+  if #rejected > 0 then
+    return restored, registry.rejected_message(rejected), rejected
+  end
+  return restored, nil, nil
 end
 
 --- Clear the active registry and restore the named set.
@@ -225,12 +227,25 @@ end
 --- Refuses — without touching the active registry — if `name` does not
 --- exist: an unknown or mistyped name has to be a no-op, never data loss,
 --- since this is an otherwise-destructive operation by design.
+---
+--- A set that does not fit as a whole does not replace active spotlights either:
+--- they would be given up for a part of it. Onto an empty list it loads what fits,
+--- as `M.import` does. The saved set is not changed by a switch.
 ---@param name string
----@return integer restored, string|nil err
+---@return integer restored
+---@return string|nil err # Unknown name, or something of the set was left out.
+---@return Spotlight.Rejected[]|nil rejected # What does not fit; nil when all of it does.
 function M.switch(name)
   local items = loaded()[name]
   if not items then
     return 0, ("no such set: %s"):format(tostring(name))
+  end
+  if registry.count() > 0 then
+    local rejected = registry.rejected(items)
+    if #rejected > 0 then
+      local why = registry.rejected_message(rejected)
+      return 0, ("not switched, set '%s' does not fit as a whole: %s"):format(name, why), rejected
+    end
   end
   -- Re-validated as untrusted input by registry.restore (inside `import`),
   -- exactly like persist.load's own snapshot — this file is the same class of
