@@ -11,9 +11,9 @@
 --- spotlights *after* switching; only the switch itself replaces.
 ---
 --- Persisted under a second, independent `lib.nvim.store.project` key
---- ("spotlight/sets") alongside the main "spotlight/state" — unrelated to
---- per-file persistence and its exception list, and with none of that
---- module's debounce: `sets save`/`switch`/`delete` are rare, deliberate
+--- ("spotlight/sets") alongside the main "spotlight/state". Of the per-file
+--- persistence it follows an explicit `persist off` (see `M.export`), and it has
+--- none of that module's debounce: `sets save`/`switch`/`delete` are rare, deliberate
 --- commands, not a hot toggle path, so every mutation writes synchronously.
 
 require("spotlight.@types")
@@ -151,16 +151,21 @@ end
 --- that name already exists. Buffer-scoped ("this occurrence only")
 --- spotlights are excluded, the same as the main persistence snapshot and
 --- for the same reason — a line/column pin can't meaningfully belong to a
---- saved set any more than it can survive a restart.
+--- saved set any more than it can survive a restart. Spotlights created in a
+--- file with `persist off` are left out as well, as in `M.export`.
 ---@param name string|nil An invalid name is refused, not raised on.
----@return boolean ok, string|nil err
+---@return boolean ok
+---@return string|nil err
+---@return integer|nil left_out How many were left out because of `persist off`.
 function M.save(name)
   if type(name) ~= "string" or name == "" then
     return false, "a set needs a name"
   end
   invalidate()
-  loaded()[name] = registry.snapshot()
-  return save_cache()
+  local items = M.export()
+  loaded()[name] = items
+  local ok, err = save_cache()
+  return ok, err, #registry.snapshot() - #items
 end
 
 --- The active spotlights as plain, serializable data: the shape the sets and the

@@ -104,7 +104,7 @@ or `:Spotlight list lock` instead.
 
 | Command | Args | Description |
 | --- | --- | --- |
-| `:Spotlight sets save` | `{name}` | Save the active spotlights as a named set (overwrites) |
+| `:Spotlight sets save` | `{name}` | Save the active spotlights as a named set (overwrites), without those created in a file with `persist off` |
 | `:Spotlight sets switch` | `{name}` | Clear the active spotlights and restore a saved set |
 | `:Spotlight sets delete` | `{name}` | Delete a saved set (active spotlights untouched) |
 | `:Spotlight sets list` | — | List every saved set and how many spotlights it holds |

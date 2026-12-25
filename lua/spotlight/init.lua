@@ -448,17 +448,19 @@ end
 
 --- Save the active spotlights as a named set, overwriting it if it already
 --- exists. Buffer-scoped ("this occurrence only") spotlights are excluded,
---- the same as regular persistence.
+--- the same as regular persistence, and so are those created in a file with
+--- `persist off`; the report counts the latter.
 ---@param name string
 ---@return boolean ok
 function M.sets_save(name)
-  local ok, err = sets.save(name)
+  local ok, err, left_out = sets.save(name)
   if not ok then
     report(err or "could not save the set", vim.log.levels.WARN)
     return false
   end
   local n = sets.count(name) or 0
-  report(("saved set '%s' (%d spotlight%s)"):format(name, n, n == 1 and "" or "s"))
+  local rest = (left_out or 0) > 0 and (" — %d left out, created in a file with 'persist off'"):format(left_out) or ""
+  report(("saved set '%s' (%d spotlight%s)%s"):format(name, n, n == 1 and "" or "s", rest))
   return true
 end
 
