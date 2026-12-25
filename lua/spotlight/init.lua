@@ -668,15 +668,18 @@ end
 --- `User SpotlightChanged`, reasons `clear` + `restore`).
 ---
 --- A list whose locked spotlights hold every palette slot while it has others as
---- well is refused with a message: 0, and the active spotlights stay.
+--- well is refused with a message: 0 plus the reason, and the active spotlights
+--- stay. A host that ties the active list to a place of its own must check the
+--- reason: 0 alone also means "cleared, nothing came back".
 ---@param items Spotlight.StoredItem[]
 ---@return integer restored
+---@return string|nil err # Set only when the import was refused.
 function M.import(items)
   local restored, err = sets.import(items)
   if err then
     report(err, vim.log.levels.WARN)
   end
-  return restored
+  return restored, err
 end
 
 --- The absolute, slash-normalized path an `origin` of an exported item points

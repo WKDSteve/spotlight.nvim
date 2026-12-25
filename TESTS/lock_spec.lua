@@ -91,6 +91,15 @@ function M.run()
     t.contains(("lockall/%s: that names the reason"):format(name), said[1] and said[1].msg, "every palette slot is locked")
     t.ok(("lockall/%s: nothing changed"):format(name), vim.deep_equal(registry.all(), before))
   end
+  -- A host has to tell a refusal from an empty list: both restore 0.
+  local overfull = registry.snapshot()
+  overfull[#overfull + 1] = { text = "overflow", slot = 1, kind = "literal" }
+  local count, reason
+  t.notifications(function()
+    count, reason = api.import(overfull)
+  end)
+  t.eq("lockall/import: 0 restored", count, 0)
+  t.contains("lockall/import: the reason is returned", reason or "", "every palette slot is locked")
   t.eq("lockall: an explicit slot is refused as well", registry.add({ text = "x", kind = "literal" }, { slot = 2 }), nil)
   t.eq(
     "lockall: removing an active one still works by toggle",
