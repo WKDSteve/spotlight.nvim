@@ -475,8 +475,13 @@ end
 function M.sets_switch(name)
   local restored, err, rejected = sets.switch(name)
   if rejected then
-    local hint = restored > 0 and "the saved set still has them, until you save under its name"
-      or "clear the active spotlights first to load what fits"
+    local hint = "clear the active spotlights first to load what fits"
+    if restored > 0 then
+      hint = "the saved set still has them, until you save under its name"
+    elseif registry.count() == 0 then
+      -- Nothing was active, so there is nothing to clear: none of the set fits.
+      hint = "nothing of it fits, the saved set is unchanged"
+    end
     report(("set '%s', %d loaded: %s — %s"):format(name, restored, err, hint), vim.log.levels.WARN)
     return restored > 0
   end
