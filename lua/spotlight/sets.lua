@@ -19,6 +19,7 @@
 require("spotlight.@types")
 
 local lib = require("spotlight.util.lib")
+local path = require("spotlight.util.path")
 local persist = require("spotlight.persist")
 local registry = require("spotlight.core.registry")
 
@@ -35,8 +36,9 @@ local cache = nil
 
 --- The set the active spotlights are only a part of: what a switch could not
 --- load of it. Session-only, and void once the list is cleared (which a later
---- switch or an import does, too), so there is nothing to unset.
----@type { name: string, texts: string[], clears: integer }|nil
+--- switch or an import does, too), so there is nothing to unset. `root` is the
+--- project it belongs to: another one can have a set of the same name.
+---@type { name: string, root: string, texts: string[], clears: integer }|nil
 local partial = nil
 
 ---@internal
@@ -154,6 +156,14 @@ function M.count(name)
 end
 
 ---@internal
+--- Whether `partial` is about the set `name` of the current project.
+---@param name string
+---@return boolean
+local function is_partial(name)
+  return partial ~= nil and partial.name == name and partial.root == path.root()
+end
+
+---@internal
 --- How many entries saving `items` under `name` would drop from that set because
 --- a switch could not load them. An entry that is no longer in the stored set, or
 --- that is among `items` again, does not count.
@@ -161,7 +171,7 @@ end
 ---@param items Spotlight.StoredItem[]
 ---@return integer
 local function dropped(name, items)
-  if not partial or partial.name ~= name or partial.clears ~= registry.clear_count() then
+  if not partial or not is_partial(name) or partial.clears ~= registry.clear_count() then
     return 0
   end
   local stored, kept = {}, {}
@@ -220,7 +230,7 @@ function M.save(name, opts)
   end
   loaded()[name] = items
   local ok, err = save_cache()
-  if ok and partial and partial.name == name then
+  if ok and is_partial(name) then
     partial = nil
   end
   return ok, err, #registry.snapshot() - #items
@@ -294,6 +304,10 @@ end
 ---@return string|nil err # Unknown name, or something of the set was left out.
 ---@return Spotlight.Rejected[]|nil rejected # What does not fit; nil when all of it does.
 function M.switch(name)
+  -- Read afresh: what another instance added to the set since would neither be
+  -- loaded nor reported, and the next save would drop it. The working directory
+  -- may be in another project by now, too.
+  invalidate()
   local items = loaded()[name]
   if not items then
     return 0, ("no such set: %s"):format(tostring(name))
@@ -314,7 +328,7 @@ function M.switch(name)
     for i, r in ipairs(rejected) do
       texts[i] = r.item.text
     end
-    partial = { name = name, texts = texts, clears = registry.clear_count() }
+    partial = { name = name, root = path.root(), texts = texts, clears = registry.clear_count() }
   end
   return restored, err, rejected
 end

@@ -112,7 +112,8 @@ or `:Spotlight list lock` instead.
 If a `switch` could not load all of a set, saving under the same name would
 drop the rest, so `save` first asks and says how many entries are missing (the
 default is No). `:Spotlight! sets save {name}` saves without asking. Without a
-UI nothing is asked and nothing is saved.
+UI nothing is asked and nothing is saved. If the spotlights or the set change
+while the question is open, a Yes saves nothing and says so.
 
 `switch` and `delete` tab-complete from the names that currently exist.
 A set that does not fit as a whole (see

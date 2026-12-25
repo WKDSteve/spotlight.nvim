@@ -65,6 +65,9 @@ end
 --- `:Spotlight sets save`: ask (default No) before a save that would drop what a
 --- switch could not load; `!` saves without asking. Without a UI there is nobody
 --- to ask, so the API refuses and says why.
+---
+--- The question does not block: a yes is for what was active when it was asked. If
+--- the spotlights, the set or the project changed meanwhile, nothing is saved.
 ---@param name string
 ---@param bang boolean
 ---@return nil
@@ -74,17 +77,25 @@ local function save_set(name, bang)
     api.sets_save(name, { force = true })
     return
   end
-  local missing = require("spotlight.sets").missing(name)
+  local sets = require("spotlight.sets")
+  local missing = sets.missing(name)
   local dialog = require("spotlight.util.lib").try_require("lib.nvim.ui.dialog")
   if missing == 0 or #vim.api.nvim_list_uis() == 0 or not (dialog and dialog.yesno) then
     api.sets_save(name)
     return
   end
   local question = ("%d of set '%s' did not fit at the switch and would be dropped. Overwrite it?"):format(missing, name)
+  local asked_about = sets.export()
   dialog.yesno(question, "overwrite", function(yes)
-    if yes then
-      api.sets_save(name, { force = true })
+    if not yes then
+      return
     end
+    if sets.missing(name) ~= missing or not vim.deep_equal(sets.export(), asked_about) then
+      local msg = "set '%s' not saved: something changed while the question was open, save again"
+      require("spotlight.util.lib").notify(msg:format(name), vim.log.levels.WARN)
+      return
+    end
+    api.sets_save(name, { force = true })
   end, { kind = "warn" })
 end
 
