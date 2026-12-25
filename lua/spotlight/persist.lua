@@ -77,6 +77,9 @@ local dirty = false
 --- Whether `M.load` has run in this session.
 local loaded = false
 
+--- Whether `M.setup` has subscribed to the registry.
+local subscribed = false
+
 ---@internal
 --- The `lib.nvim.store.project` module, or nil when lib.nvim is unavailable.
 ---@return table|nil
@@ -382,9 +385,13 @@ function M.set_exception(key, value)
   M.save()
 end
 
---- Subscribe to registry changes. Called once from `setup()`.
+--- Subscribe to registry changes, once however often `setup()` runs.
 ---@return nil
 function M.setup()
+  if subscribed then
+    return
+  end
+  subscribed = true
   registry.on_change(function()
     M.save()
   end)

@@ -70,7 +70,7 @@ function M.check()
     elseif entry.required then
       error_(("%s missing — %s will not work"):format(entry.module, entry.purpose), { 'Install "WKDSteve/lib.nvim"' })
     elseif entry.lost then
-      info(("%s missing — no fallback: %s is off"):format(entry.module, entry.purpose))
+      info(("%s missing — no fallback, lost: %s"):format(entry.module, entry.purpose))
     else
       info(("%s missing — %s falls back to a native equivalent"):format(entry.module, entry.purpose))
     end

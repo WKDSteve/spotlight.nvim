@@ -958,6 +958,7 @@ so a partial install degrades a message rather than breaking a feature:
     lib.nvim.dotrepeat          `.` repeats the normal-mode toggle (lost
                                 without it)
 
-|:checkhealth| lists each one with its status.
+|:checkhealth| lists each one with its status, except lib.lua.config (without it
+the configuration section reports an error) and lib.nvim.cross.platform.
 
 vim:tw=78:ts=8:ft=help:norl:
