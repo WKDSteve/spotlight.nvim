@@ -228,8 +228,26 @@ local function locked_slots()
   return locked
 end
 
+---@internal
+--- The slot for a new spotlight: `wanted` unless a locked spotlight holds it, else
+--- the next one of the palette.
+---@param wanted integer|nil
+---@return integer|nil slot, string|nil err # nil plus a reason when every slot is locked.
+local function new_slot(wanted)
+  local locked = locked_slots()
+  local slot = wanted and palette.clamp(wanted)
+  if not slot or locked[slot] then
+    slot = palette.next_slot(used_slots(), locked)
+  end
+  if not slot then
+    return nil, "every palette slot is locked — unlock one first (:Spotlight list lock)"
+  end
+  return slot, nil
+end
+
 --- Add a spotlight for `token`. Returns the new item, or nil plus a reason when
---- it was refused (empty token, duplicate, or `match.max` reached).
+--- it was refused (empty token, duplicate, `match.max` reached, or every palette
+--- slot locked).
 ---
 --- `opts.origin` distinguishes three cases, which is why it is not a plain
 --- `string|nil`: omitted means "derive it from the current buffer", a string
@@ -257,7 +275,10 @@ function M.add(token, opts)
     return nil, ("spotlight limit reached (match.max = %d)"):format(max)
   end
 
-  local slot = opts.slot and palette.clamp(opts.slot) or palette.next_slot(used_slots(), locked_slots())
+  local slot, slot_err = new_slot(opts.slot)
+  if not slot then
+    return nil, slot_err
+  end
 
   -- Recorded even when persistence is off: turning it on later should not
   -- require re-creating the spotlights to know where they came from.
@@ -289,8 +310,9 @@ end
 --- only where it sits at `pos.buf`/`pos.row1`/`pos.col1`, not every occurrence
 --- of that text everywhere. This is `M.add`'s counterpart for "this occurrence
 --- only" (`spotlight.M.toggle_here`): same guards (empty text, length cap,
---- `match.max`), same palette allocation, different identity and a pattern
---- pinned to a position instead of built from the token's shape.
+--- `match.max`, a palette with every slot locked), same palette allocation,
+--- different identity and a pattern pinned to a position instead of built from the
+--- token's shape.
 ---
 --- Session-only by design: `M.snapshot` excludes buffer-scoped items, because
 --- persisting a line/column only makes sense against the exact buffer state it
@@ -318,7 +340,10 @@ function M.add_at(token, pos, opts)
     return nil, ("spotlight limit reached (match.max = %d)"):format(max)
   end
 
-  local slot = opts.slot and palette.clamp(opts.slot) or palette.next_slot(used_slots(), locked_slots())
+  local slot, slot_err = new_slot(opts.slot)
+  if not slot then
+    return nil, slot_err
+  end
 
   local origin = opts.origin
   if origin == nil then
@@ -480,6 +505,110 @@ function M.clear()
   return n
 end
 
+---@internal
+--- Give each of `list` a slot, in place, without handing one that a locked
+--- spotlight holds to another. First come the locked ones that ask for a slot the
+--- palette has, then the locked ones whose slot it does not have (a larger palette
+--- once, a hand-edited file), then the rest. Two locked ones that both come with
+--- the same slot of the palette keep it: each had it before it was locked.
+---@param list { locked: boolean, wanted: any, slot: integer|nil }[] # An entry with a `slot` keeps it.
+---@param claimed table<integer, boolean> # Slots locked by spotlights outside the list.
+---@return nil # `slot` stays nil where every slot is locked.
+local function assign_slots(list, claimed)
+  local used, locked = vim.deepcopy(claimed), vim.deepcopy(claimed)
+  local cursor = 0
+  local function settle(entry, slot)
+    entry.slot = slot
+    if slot then
+      used[slot] = true
+      locked[slot] = locked[slot] or entry.locked or nil
+    end
+  end
+  local function pick(entry)
+    local slot = palette.pick(used, locked, cursor)
+    cursor = slot or cursor
+    settle(entry, slot)
+  end
+
+  for _, entry in ipairs(list) do
+    if entry.slot then
+      settle(entry, entry.slot)
+    elseif entry.locked and palette.clamp(entry.wanted) == entry.wanted then
+      settle(entry, entry.wanted)
+    end
+  end
+  -- One of the rest that has to move waits until the others have their slots, so
+  -- that it takes a free one.
+  local moving = {}
+  for _, want_locked in ipairs({ true, false }) do
+    for _, entry in ipairs(list) do
+      if entry.locked == want_locked and not entry.slot then
+        local slot = palette.clamp(entry.wanted)
+        if not locked[slot] then
+          settle(entry, slot)
+        elseif want_locked then
+          pick(entry)
+        else
+          moving[#moving + 1] = entry
+        end
+      end
+    end
+  end
+  for _, entry in ipairs(moving) do
+    pick(entry)
+  end
+end
+
+---@internal
+--- What `M.restore` would bring back next to `kept`, and with which slots.
+---
+--- Every field is re-validated, not trusted. The snapshot is a JSON file in the
+--- cache directory: writable by anything running as this user, and hand-editable.
+--- It is the plugin's only external input, so it gets the same treatment as one —
+--- type checks, the length cap, dedup, and the count cap. The regex is rebuilt from
+--- `text` rather than read from the file, which is what makes a crafted snapshot
+--- unable to inject a pattern.
+---@param stored Spotlight.StoredItem[]
+---@param kept Spotlight.Item[]
+---@return { item: Spotlight.StoredItem, slot: integer }[] entries, string[] without_slot
+local function plan(stored, kept)
+  local max = config.get("match.max")
+  local max_len = config.get("match.max_text_len")
+  local seen, claimed = {}, {}
+  for _, item in ipairs(kept) do
+    if item.scope ~= "buffer" then
+      seen[item.text] = true
+    end
+    if item.locked then
+      claimed[item.slot] = true
+    end
+  end
+  local list = {}
+  for _, s in ipairs(stored) do
+    if
+      type(s) == "table"
+      and type(s.text) == "string"
+      and s.text ~= ""
+      and #s.text <= max_len
+      and not seen[s.text]
+      and #list + #kept < max
+    then
+      seen[s.text] = true
+      list[#list + 1] = { item = s, locked = s.locked == true, wanted = s.slot }
+    end
+  end
+  assign_slots(list, claimed)
+  local entries, without_slot = {}, {}
+  for _, entry in ipairs(list) do
+    if entry.slot then
+      entries[#entries + 1] = entry
+    else
+      without_slot[#without_slot + 1] = entry.item.text
+    end
+  end
+  return entries, without_slot
+end
+
 --- Replace the whole list from a restored snapshot, without firing the change
 --- *listeners* — a load is not a user edit, and re-saving what was just read
 --- would be pure churn (and would write back a snapshot filtered by exception
@@ -492,67 +621,57 @@ end
 --- wins over a stored one of the same text and counts toward `match.max` first.
 --- It gives up a palette slot that a stored one comes back with, as long as
 --- another is free, so that the two do not look alike.
+---
+--- A stored spotlight comes back with its own slot, unless a locked one holds it:
+--- then with another that is not locked. When every slot is locked it does not come
+--- back (see `M.unplaceable`), and a current one in that position stays as it is.
 ---@param stored Spotlight.StoredItem[]
 ---@param opts? { keep?: boolean }
 ---@return integer restored
+---@return string[] without_slot # The texts there was no unlocked slot for.
 function M.restore(stored, opts)
   local kept = opts and opts.keep and items or {}
+  local entries, without_slot = plan(stored, kept)
   match.clear()
   items = {}
   palette.reset()
   local match_opts = config.get("match")
-  local max = config.get("match.max")
-  local max_len = config.get("match.max_text_len")
-  local seen = {}
-  for _, item in ipairs(kept) do
-    if item.scope ~= "buffer" then
-      seen[item.text] = true
-    end
-  end
-  for _, s in ipairs(stored) do
-    -- Every field is re-validated, not trusted. The snapshot is a JSON file in
-    -- the cache directory: writable by anything running as this user, and
-    -- hand-editable. It is the plugin's only external input, so it gets the same
-    -- treatment as one — type checks, the length cap, dedup, and the count cap.
-    -- The regex is rebuilt from `text` rather than read from the file, which is
-    -- what makes a crafted snapshot unable to inject a pattern.
-    if
-      type(s) == "table"
-      and type(s.text) == "string"
-      and s.text ~= ""
-      and #s.text <= max_len
-      and not seen[s.text]
-      and #items + #kept < max
-    then
-      seen[s.text] = true
-      local slot = palette.clamp(s.slot)
-      next_id = next_id + 1
-      items[#items + 1] = {
-        id = next_id,
-        text = s.text,
-        -- A snapshot written before `kind` was recorded (or a hand-edited one)
-        -- has none, or something else: that restores as literal, as it always did.
-        kind = s.kind == "word" and "word" or "literal",
-        -- Rebuilt rather than stored: a later change to the escaping or
-        -- boundary policy then applies to restored spotlights too, instead of
-        -- resurrecting a regex built by an older version of this plugin.
-        pattern = pattern.build({ text = s.text, kind = s.kind == "word" and "word" or "literal" }, match_opts),
-        slot = slot,
-        hl = palette.group(slot),
-        origin = type(s.origin) == "string" and s.origin or nil,
-        locked = s.locked == true or nil,
-        -- `== true`, not truthiness: the snapshot is hand-editable, and a
-        -- string "yes" must not restore as a rendering mode nobody asked for.
-        line = s.line == true or nil,
-      }
-    end
+  for _, entry in ipairs(entries) do
+    local s, slot = entry.item, entry.slot
+    next_id = next_id + 1
+    items[#items + 1] = {
+      id = next_id,
+      text = s.text,
+      -- A snapshot written before `kind` was recorded (or a hand-edited one)
+      -- has none, or something else: that restores as literal, as it always did.
+      kind = s.kind == "word" and "word" or "literal",
+      -- Rebuilt rather than stored: a later change to the escaping or
+      -- boundary policy then applies to restored spotlights too, instead of
+      -- resurrecting a regex built by an older version of this plugin.
+      pattern = pattern.build({ text = s.text, kind = s.kind == "word" and "word" or "literal" }, match_opts),
+      slot = slot,
+      hl = palette.group(slot),
+      origin = type(s.origin) == "string" and s.origin or nil,
+      locked = s.locked == true or nil,
+      -- `== true`, not truthiness: the snapshot is hand-editable, and a
+      -- string "yes" must not restore as a rendering mode nobody asked for.
+      line = s.line == true or nil,
+    }
   end
   local restored = #items
+  local locked = locked_slots()
+  for _, item in ipairs(kept) do
+    if item.locked then
+      locked[item.slot] = true
+    end
+  end
   for _, item in ipairs(kept) do
     local used = used_slots()
     if used[item.slot] and not item.locked then
-      local slot = palette.next_slot(used, locked_slots())
-      if not used[slot] then
+      local slot = palette.next_slot(used, locked)
+      if not slot then
+        without_slot[#without_slot + 1] = item.text
+      elseif not used[slot] or locked[item.slot] then
         item.slot = slot
         item.hl = palette.group(slot)
       end
@@ -561,7 +680,27 @@ function M.restore(stored, opts)
   end
   match.apply_all(items, config.get("match.priority"))
   events.changed("restore", true)
-  return restored
+  return restored, without_slot
+end
+
+--- What to tell the user about spotlights that got no slot.
+---@param texts string[] # As `M.restore` and `M.unplaceable` return them.
+---@return string
+function M.no_slot_message(texts)
+  local shown = table.concat(texts, ", ", 1, math.min(#texts, 3))
+  if #texts > 3 then
+    shown = ("%s and %d more"):format(shown, #texts - 3)
+  end
+  return ("every palette slot is locked, none left for: %s — unlock one or add a color (palette.colors)"):format(shown)
+end
+
+--- The texts of `stored` that an exclusive restore could not give a slot, because
+--- the locked spotlights in the list hold all of them. Changes nothing: for a
+--- caller that must know before it gives up the current spotlights.
+---@param stored Spotlight.StoredItem[]
+---@return string[]
+function M.unplaceable(stored)
+  return select(2, plan(stored, {}))
 end
 
 --- Serialize the current list for persistence. `kind` is the item's own, not
@@ -613,14 +752,25 @@ end
 function M.rebuild()
   local match_opts = config.get("match")
   local changed = false
-  for _, item in ipairs(items) do
+  -- A smaller palette folds the slots it no longer has onto the others, which must
+  -- not be a locked one. Without an unlocked slot the plain fold has to do: the
+  -- spotlight is there already, and its old color is not.
+  local slots = {}
+  for i, item in ipairs(items) do
+    slots[i] = { locked = item.locked == true, wanted = item.slot }
+    if not item.locked and palette.clamp(item.slot) == item.slot then
+      slots[i].slot = item.slot
+    end
+  end
+  assign_slots(slots, {})
+  for i, item in ipairs(items) do
     local pat, slot, hl = item.pattern, item.slot, item.hl
     if item.scope == "buffer" then
       item.pattern = pattern.build_at(item.text, item.row1, item.col1, match_opts)
     else
       item.pattern = pattern.build({ text = item.text, kind = item_kind(item) }, match_opts)
     end
-    item.slot = palette.clamp(item.slot)
+    item.slot = slots[i].slot or palette.clamp(item.slot)
     item.hl = palette.group(item.slot)
     if item.pattern ~= pat or item.slot ~= slot or item.hl ~= hl then
       changed = true

@@ -671,7 +671,10 @@ A spotlight can lock its slot with `:Spotlight lock [text]` (or
 has become the one you always look for. A locked slot is skipped by
 round-robin the same way an in-use one is, but stays skipped even once every
 other slot fills up and reuse becomes unavoidable: it is never handed to a
-different spotlight. Locking does not move a spotlight to a new slot, only
+different spotlight. When every slot is locked, adding another spotlight is
+refused with a message and changes nothing; so is an import or a set switch
+whose own locks leave no slot for the rest of it. At startup such a spotlight
+is named and stays in the saved state. Locking does not move a spotlight to a new slot, only
 stops it from losing the one it already has. The lock is part of the
 persisted snapshot, so it survives a restart.
 
@@ -776,7 +779,8 @@ the token was made as, even while `match.word_boundaries` is off), for a plugin
 that stores them itself; `spotlight.import(items)` clears the active spotlights
 and restores such a list (exclusive, every field re-validated, one
 `SpotlightChanged` with the reasons `clear` + `restore`), returning how many
-came back. Pinned ("this occurrence only") spotlights and those created in a
+came back; a list with a lock on every slot and further spotlights is refused
+(|spotlight-lock|). Pinned ("this occurrence only") spotlights and those created in a
 file with `persist off` are not exported. A plugin that manages case folders
 keeps one such list per case.
 

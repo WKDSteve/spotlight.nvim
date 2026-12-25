@@ -41,6 +41,10 @@ token that has become the one you always look for. A locked slot is skipped
 by round-robin the same way an in-use one is, but it stays skipped even once
 every other slot fills up and reuse becomes unavoidable: it is never handed
 to a *different* spotlight, only ever kept by the one that locked it.
+When every slot is locked there is none to give: adding or toggling on another
+spotlight is refused with a message, and so is an import or a set switch whose
+own locks leave no slot for the rest of it. A project's saved spotlights still
+load at startup; one without a slot is named and stays in the saved state.
 Locking doesn't move a spotlight to a new slot, it just stops the one it
 already has from being taken later. The lock survives persistence (it is
 part of the stored snapshot) and is reachable from the list

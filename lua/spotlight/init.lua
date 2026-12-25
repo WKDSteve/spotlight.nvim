@@ -666,10 +666,17 @@ end
 --- round trip through JSON). Exclusive: the current ones are cleared, not
 --- merged, and every field is re-validated. Announced like a set switch (one
 --- `User SpotlightChanged`, reasons `clear` + `restore`).
+---
+--- A list whose locked spotlights hold every palette slot while it has others as
+--- well is refused with a message: 0, and the active spotlights stay.
 ---@param items Spotlight.StoredItem[]
 ---@return integer restored
 function M.import(items)
-  return sets.import(items)
+  local restored, err = sets.import(items)
+  if err then
+    report(err, vim.log.levels.WARN)
+  end
+  return restored
 end
 
 --- The absolute, slash-normalized path an `origin` of an exported item points

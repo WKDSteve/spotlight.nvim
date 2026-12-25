@@ -63,19 +63,135 @@ function M.run()
   end
   t.eq("lockall: every palette slot is now locked", #locked_ids, n)
 
-  -- One more add: match.max permitting, this must return promptly (not hang)
-  -- and land on *some* valid slot, since none can be honoured without
-  -- breaking a lock.
-  local overflow, err = registry.add({ text = "overflow", kind = "literal" })
-  if overflow then
-    t.ok("lockall: an extra spotlight still gets a valid slot (1..n)", overflow.slot >= 1 and overflow.slot <= n)
-    registry.remove(overflow.id)
-  else
-    -- match.max (64) is well above the 8-slot palette, so this branch should
-    -- not normally trigger — but either outcome proves termination, which is
-    -- the property under test.
-    t.ok("lockall: or refused with a reason, but did not hang", type(err) == "string")
+  -- One more, on every way in: refused with a message, and nothing changes.
+  local before = vim.deepcopy(registry.all())
+  local pos = { buf = vim.api.nvim_get_current_buf(), row1 = 1, col1 = 1 }
+  t.ok("lockall: cursor on ccc", t.cursor_on(1, "ccc"))
+  for name, way in pairs({
+    ["add"] = function()
+      return api.add("overflow")
+    end,
+    ["toggle"] = api.toggle,
+    ["toggle_here"] = api.toggle_here,
+    ["toggle_here_at"] = function()
+      return api.toggle_here_at("aaa", pos)
+    end,
+    ["import"] = function()
+      local list = registry.snapshot()
+      list[#list + 1] = { text = "overflow", slot = 1, kind = "literal" }
+      return api.import(list) > 0
+    end,
+  }) do
+    local result
+    local said = t.notifications(function()
+      result = way()
+    end)
+    t.eq(("lockall/%s: refused"):format(name), result, false)
+    t.eq(("lockall/%s: with one message"):format(name), #said, 1)
+    t.contains(("lockall/%s: that names the reason"):format(name), said[1] and said[1].msg, "every palette slot is locked")
+    t.ok(("lockall/%s: nothing changed"):format(name), vim.deep_equal(registry.all(), before))
   end
+  t.eq("lockall: an explicit slot is refused as well", registry.add({ text = "x", kind = "literal" }, { slot = 2 }), nil)
+  t.eq(
+    "lockall: removing an active one still works by toggle",
+    registry.toggle({ text = "lockall-3", kind = "literal" }),
+    "removed"
+  )
+  t.eq("lockall: which frees its slot", registry.add({ text = "overflow", kind = "literal" }).slot, 3)
+
+  -- ---------- a locked slot asked for by name, by a stored item, by a refresh ----------
+  registry.clear()
+  local holder = registry.add({ text = "holder", kind = "literal" })
+  registry.set_locked(holder.id, true)
+  t.neq("add: an explicit slot that is locked is not handed out", registry.add({ text = "x" }, { slot = 1 }).slot, 1)
+
+  local function slot_of(text)
+    local found = registry.find_by_text(text)
+    return found and found.slot
+  end
+  registry.clear()
+  local list = {
+    { text = "sharer", slot = 1, kind = "literal" },
+    { text = "holder", slot = 1, kind = "literal", locked = true },
+    { text = "other", slot = 2, kind = "literal" },
+    -- From a larger palette: folds onto slot 1 and 2.
+    { text = "folded", slot = n + 1, kind = "literal", locked = true },
+    { text = "folded-2", slot = n + 2, kind = "literal" },
+  }
+  t.eq("restore: all come back", registry.restore(list), 5)
+  t.eq("restore: the locked one has its slot", slot_of("holder"), 1)
+  t.neq("restore: one with the same slot gets another", slot_of("sharer"), 1)
+  t.neq("restore: one folded onto it as well", slot_of("folded"), 1)
+  t.neq("restore: and not the one just locked", slot_of("sharer"), slot_of("folded"))
+
+  -- The load at startup: the current ones stay, the stored ones join.
+  registry.clear()
+  registry.set_locked(registry.add({ text = "early", kind = "literal" }).id, true)
+  registry.restore({ { text = "stored", slot = 1, kind = "literal" } }, { keep = true })
+  t.eq("restore/keep: the current locked one has its slot", slot_of("early"), 1)
+  t.neq("restore/keep: the stored one gets another", slot_of("stored"), 1)
+
+  registry.clear()
+  registry.add({ text = "early", kind = "literal" })
+  registry.set_locked(registry.add({ text = "early-locked", kind = "literal" }).id, true)
+  registry.restore({ { text = "stored", slot = 1, kind = "literal" } }, { keep = true })
+  t.eq("restore/keep: a current one that gives way does not take a locked slot", slot_of("early"), 3)
+  t.eq("restore/keep: which its owner still has", slot_of("early-locked"), 2)
+
+  local all_locked = {}
+  for i = 1, n do
+    all_locked[i] = { text = ("s%d"):format(i), slot = i, kind = "literal", locked = true }
+  end
+  registry.clear()
+  registry.add({ text = "early", kind = "literal" })
+  local _, without = registry.restore(all_locked, { keep = true })
+  t.eq("restore/keep: without an unlocked slot the current one is reported", table.concat(without, ","), "early")
+  t.eq("restore/keep: and stays as it is", slot_of("early"), 1)
+
+  -- A smaller palette after setup() ran again.
+  registry.clear()
+  registry.restore({
+    { text = "holder", slot = 1, kind = "literal", locked = true },
+    { text = "free", slot = 2, kind = "literal" },
+    { text = "moved", slot = 4, kind = "literal" },
+  })
+  local three = { { fg = "#000000", bg = "#ff0000" }, { fg = "#000000", bg = "#00ff00" }, { fg = "#000000", bg = "#0000ff" } }
+  config.setup({ palette = { colors = three, colors_light = three } })
+  t.eq("refresh: the palette is smaller", palette.size(), 3)
+  registry.rebuild()
+  t.eq("refresh: the locked one has its slot", slot_of("holder"), 1)
+  t.eq("refresh: one whose slot is gone takes a free one", slot_of("moved"), 3)
+  config.setup()
+
+  -- ---------- the load at startup, from the file ----------
+  local persist = require("spotlight.persist")
+  local stored = vim.deepcopy(all_locked)
+  stored[#stored + 1] = { text = "overflow", slot = 1, kind = "literal" }
+  local file = { version = 1, spotlights = stored, persist_exceptions = {} }
+  registry.clear()
+  t.with_modules({
+    ["lib.nvim.store.project"] = {
+      root = function()
+        return "/proj/fake"
+      end,
+      load = function()
+        return vim.deepcopy(file)
+      end,
+      save = function(_, data)
+        file = vim.deepcopy(data)
+        return true
+      end,
+    },
+  }, function()
+    local said = t.notifications(function()
+      t.eq("load: the locked ones come back", persist.load(), n)
+    end)
+    t.eq("load: one message for the one without a slot", #said, 1)
+    t.contains("load: that names it", said[1] and said[1].msg, "overflow")
+    persist.save_now()
+    t.eq("load: the file keeps it", #file.spotlights, n + 1)
+    persist.flush()
+  end)
 
   registry.clear()
 

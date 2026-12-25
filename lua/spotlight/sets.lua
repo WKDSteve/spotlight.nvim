@@ -197,18 +197,27 @@ end
 --- crafted list cannot inject a pattern or exceed the caps. A non-list value
 --- clears and restores nothing.
 ---
+--- Refused, with the active spotlights untouched, when the locked spotlights of the
+--- list hold every palette slot and there are others in it: those would have to be
+--- given a locked slot, or be lost.
+---
 --- Writes the main persisted snapshot afterwards: `registry.restore`
 --- deliberately does not fire the change listeners ("a load is not a user
 --- edit"), so without this save the imported state would only reach it on some
 --- later, unrelated registry change -- a reopen right after could resurrect the
 --- pre-import state instead.
 ---@param items Spotlight.StoredItem[]|nil
----@return integer restored
+---@return integer restored, string|nil err
 function M.import(items)
+  local list = type(items) == "table" and items or {}
+  local without_slot = registry.unplaceable(list)
+  if #without_slot > 0 then
+    return 0, registry.no_slot_message(without_slot)
+  end
   registry.clear()
-  local restored = registry.restore(type(items) == "table" and items or {})
+  local restored = registry.restore(list)
   persist.save_now()
-  return restored
+  return restored, nil
 end
 
 --- Clear the active registry and restore the named set.
@@ -226,7 +235,7 @@ function M.switch(name)
   -- Re-validated as untrusted input by registry.restore (inside `import`),
   -- exactly like persist.load's own snapshot — this file is the same class of
   -- hand-editable on-disk JSON.
-  return M.import(items), nil
+  return M.import(items)
 end
 
 --- Delete the named set. Never touches the active registry.
