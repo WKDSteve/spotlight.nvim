@@ -272,6 +272,140 @@ function M.run()
     package.loaded["spotlight.sets"] = saved_sets_module
   end
 
+  -- ---------- after a partial switch, saving under that name is not silent ----------
+  registry.clear()
+  for _, text in ipairs({ "p1", "p2", "p3" }) do
+    registry.add({ text = text, kind = "literal" })
+  end
+  api.sets_save("big")
+  api.sets_delete("copy")
+
+  local function partial_switch()
+    registry.clear()
+    config.setup({ match = { max = 1 } })
+    api.sets_switch("big")
+  end
+  t.notifications(partial_switch)
+  t.eq("partial: one of three is loaded", registry.count(), 1)
+
+  local ok_part, missing
+  local said = t.notifications(function()
+    ok_part, missing = api.sets_save("big")
+  end)
+  t.eq("partial/api: refused", ok_part, false)
+  t.eq("partial/api: says how many are missing", missing, 2)
+  t.contains("partial/api: and how to overwrite", said[1] and said[1].msg, "force = true")
+  t.eq("partial/api: the set is untouched", sets.count("big"), 3)
+
+  -- Without a UI the command asks nobody and saves nothing.
+  t.notifications(function()
+    vim.cmd("Spotlight sets save big")
+  end)
+  t.eq("partial/headless command: the set is untouched", sets.count("big"), 3)
+
+  -- With a UI it asks; the dialog is a double.
+  local asked, answer = {}, false
+  local real_uis = vim.api.nvim_list_uis
+  local function with_ui(fn)
+    vim.api.nvim_list_uis = function()
+      return { {} }
+    end
+    local ok, err = pcall(t.with_modules, {
+      ["lib.nvim.ui.dialog"] = {
+        yesno = function(question, _, cb)
+          asked[#asked + 1] = question
+          cb(answer)
+        end,
+      },
+    }, fn)
+    vim.api.nvim_list_uis = real_uis
+    assert(ok, err)
+  end
+
+  with_ui(function()
+    t.notifications(function()
+      vim.cmd("Spotlight sets save big")
+    end)
+  end)
+  t.eq("partial/command: asks once", #asked, 1)
+  t.contains("partial/command: names the number", asked[1], "2 of set 'big'")
+  t.eq("partial/command: No keeps the set", sets.count("big"), 3)
+
+  -- A save under another name neither asks nor ends the warning for this one.
+  with_ui(function()
+    t.notifications(function()
+      vim.cmd("Spotlight sets save copy")
+    end)
+  end)
+  t.eq("partial: another name is saved without asking", #asked, 1)
+  t.eq("partial: with the active ones", sets.count("copy"), 1)
+  t.eq("partial: the warning for the original name stays", sets.missing("big"), 2)
+
+  -- A missing one that is active again is not dropped.
+  config.setup()
+  registry.add({ text = "p2", kind = "literal" })
+  t.eq("partial: an entry added back does not count", sets.missing("big"), 1)
+
+  answer = true
+  with_ui(function()
+    t.notifications(function()
+      vim.cmd("Spotlight sets save big")
+    end)
+  end)
+  t.eq("partial/command: Yes overwrites", sets.count("big"), 2)
+  t.eq("partial: and it is over", sets.missing("big"), 0)
+
+  -- `!` does not ask.
+  registry.add({ text = "p3", kind = "literal" })
+  api.sets_save("big")
+  t.notifications(partial_switch)
+  asked = {}
+  with_ui(function()
+    t.notifications(function()
+      vim.cmd("Spotlight! sets save big")
+    end)
+  end)
+  t.eq("partial/bang: asks nothing", #asked, 0)
+  t.eq("partial/bang: overwrites", sets.count("big"), 1)
+
+  -- What ends it: a clear (of an empty list too), a full switch, an import.
+  config.setup()
+  local function again()
+    config.setup()
+    registry.clear()
+    registry.add({ text = "p1", kind = "literal" })
+    registry.add({ text = "p2", kind = "literal" })
+    api.sets_save("big")
+    t.notifications(partial_switch)
+    config.setup()
+    t.eq("partial: set up again", sets.missing("big"), 1)
+  end
+  again()
+  t.notifications(api.clear)
+  t.eq("partial: a clear ends it", sets.missing("big"), 0)
+  again()
+  t.notifications(function()
+    api.sets_switch("copy")
+  end)
+  t.eq("partial: another switch ends it", sets.missing("big"), 0)
+  again()
+  api.import({})
+  t.eq("partial: an import ends it", sets.missing("big"), 0)
+
+  -- Onto an empty list where nothing fits, the whole set is at stake.
+  registry.clear()
+  config.setup({ match = { max_text_len = 1 } })
+  t.notifications(function()
+    api.sets_switch("big")
+  end)
+  t.eq("partial: nothing loaded", registry.count(), 0)
+  t.eq("partial: all of it is missing", sets.missing("big"), 2)
+  config.setup()
+  registry.clear()
+  t.eq("partial: a clear of an empty list ends it", sets.missing("big"), 0)
+
+  api.sets_delete("big")
+  api.sets_delete("copy")
   registry.clear()
 end
 

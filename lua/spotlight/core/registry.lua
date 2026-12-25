@@ -31,6 +31,11 @@ local items = {}
 ---@type integer
 local next_id = 0
 
+--- How often `M.clear` ran in this session, for who has to know whether the list
+--- is still the one it was (`sets`: a partially switched set).
+---@type integer
+local clears = 0
+
 ---@type fun()[]
 local listeners = {}
 
@@ -492,9 +497,18 @@ function M.remove_for_buffer(buf)
   return n
 end
 
+--- How often the list was cleared in this session. A clear of an empty list
+--- counts too, and so does an exclusive restore (a set switch, an import), which
+--- clears first.
+---@return integer
+function M.clear_count()
+  return clears
+end
+
 --- Remove every spotlight. Returns how many there were.
 ---@return integer removed
 function M.clear()
+  clears = clears + 1
   local n = #items
   match.clear()
   items = {}

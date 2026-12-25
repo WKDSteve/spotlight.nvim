@@ -116,8 +116,8 @@ reference with arguments and behaviour: [commands.md](commands.md).**
 | `:Spotlight persist [on\|off\|default\|status]` | `persist_*` | Per-file persistence override; no argument = `status` |
 | `:Spotlight refresh` | `refresh` | Redefine the palette, re-apply every match |
 
-`toggle` and `here` are the only range-aware routes; `next` and `prev` take a
-bang instead. Every keymap action has a command and vice versa: no feature
+`toggle` and `here` are the only range-aware routes; `next`, `prev` and
+`sets save` take a bang instead. Every keymap action has a command and vice versa: no feature
 exists only on a key.
 
 ## Autocommands

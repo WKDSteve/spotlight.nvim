@@ -612,6 +612,7 @@ Named, saved snapshots of the registry, switched one at a time:
 
     :Spotlight sets save {name}     save the active spotlights as {name}
                                     (overwrites if {name} already exists)
+    :Spotlight! sets save {name}    the same, without the question below
     :Spotlight sets switch {name}   clear the active spotlights, restore
                                     the saved set {name}
     :Spotlight sets delete {name}   delete the saved set {name} (does not
@@ -624,6 +625,19 @@ layering one investigation's tokens on top of another's — closer to opening
 a saved workspace than to tagging. Nothing stops adding more spotlights
 after switching; only the switch itself replaces. `switch`/`delete`
 tab-complete from the names that currently exist.
+
+If a `switch` could not load all of a set (every palette slot locked,
+`match.max`, `match.max_text_len`), saving under the same name would drop the
+rest. `sets save` then asks first and says how many entries are missing; the
+default is No. `:Spotlight! sets save {name}` saves without asking. Without a
+UI nothing is asked and nothing is saved. In Lua, `sets_save(name)` never
+asks: it returns false and the number of missing entries, unless called as
+`sets_save(name, { force = true })`.
+
+This lasts until the spotlights are cleared, another set is switched to or
+imported, or the missing ones are all active again; saving under another name
+does not end it. It is kept for the session only: after a restart, saving
+overwrites without asking.
 
 Switching to an unknown or mistyped name is refused outright — a no-op, not
 data loss — since the active registry would otherwise be fully replaced by
@@ -718,7 +732,7 @@ to any key or called from your own code:
     spotlight.yank(text|nil)       -- matching lines -> unnamed register
     spotlight.persist_set(bool|nil)-- per-file override for the current file
     spotlight.persist_status()     -- report it
-    spotlight.sets_save(name)      -- save the active spotlights as `name`
+    spotlight.sets_save(name, opts) -- save as `name` ({ force = true })
     spotlight.sets_switch(name)    -- clear + restore the saved set `name`
     spotlight.sets_delete(name)    -- delete the saved set `name`
     spotlight.sets_list()          -- report every saved set
