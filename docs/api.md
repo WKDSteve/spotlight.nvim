@@ -169,7 +169,9 @@ and every field is re-validated like a persisted snapshot (type checks, length
 cap, dedup, count cap, the regex rebuilt from `text`), so a hand-edited file
 cannot inject a pattern. It announces itself like a set switch (one
 `User SpotlightChanged`, reasons `clear` + `restore`) and updates the project's
-own persisted snapshot. `import({})` clears.
+own persisted snapshot. `import({})` clears. A list whose locked spotlights hold
+every palette slot while it has others as well is refused with a message: it
+returns 0 and the active spotlights stay.
 
 ### `spotlight.origin_path(origin)`
 
