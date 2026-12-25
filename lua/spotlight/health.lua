@@ -9,6 +9,20 @@
 
 local M = {}
 
+---@internal
+--- Whether an optional plugin is installed, asked without loading it: a `require` under lazy.nvim runs its
+--- `config`, and a report must not start plugins.
+---@param mod string
+---@param repo string  the name lazy.nvim lists the plugin under
+---@return boolean
+local function installed(mod, repo)
+  local ok, req = pcall(require, "lib.nvim.require")
+  if ok and type(req.installed) == "function" then
+    return req.installed(mod, { repo = repo })
+  end
+  return (pcall(require, mod))
+end
+
 --- The lib.nvim modules spotlight genuinely needs, and what each one is for.
 ---`lost` marks an optional module without a fallback.
 ---@type { module: string, purpose: string, required: boolean, lost?: boolean }[]
@@ -99,8 +113,8 @@ function M.check()
   end
 
   -- `spotlight.hover` registers nothing without it, and says nothing about it.
-  if pcall(require, "hover.registry") then
-    ok("hover.nvim detected — a spotlighted token has a hover preview")
+  if installed("hover.registry", "hover.nvim") then
+    ok("hover.nvim detected — a spotlighted token has a hover preview (unless hover = false)")
   else
     info("hover.nvim not found — no hover preview on a spotlighted token")
   end

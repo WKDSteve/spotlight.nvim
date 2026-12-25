@@ -211,6 +211,15 @@ function M.run()
   t.with_modules({ ["hover.registry"] = {} }, function()
     t.ok("hover.nvim: present is reported ok", has(collect(false), "ok", "hover.nvim detected"))
   end)
+  -- `without_modules`: loading it would raise, as a stand-in for "must not be loaded".
+  t.without_modules({ "hover.registry" }, function()
+    t.with_modules({ ["lazy.core.config"] = { plugins = { ["hover.nvim"] = { dir = vim.uv.cwd() } } } }, function()
+      t.ok(
+        "hover.nvim: installed but not loaded yet is ok, asked without loading it",
+        has(collect(false), "ok", "hover.nvim detected")
+      )
+    end)
+  end)
 
   -- ---------- an optional lib.nvim module missing is info, not an error ----------
   t.without_modules({ "lib.nvim.logger" }, function()
