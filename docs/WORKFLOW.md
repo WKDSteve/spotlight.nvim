@@ -56,9 +56,9 @@ prefix (`3<leader>sK`) is deliberately not given a meaning, unlike `3]k`.
 The corollary: `:Spotlight add error` and later putting the cursor on an
 `error` and pressing `<leader>sK` operate on the *same* spotlight if the text
 matches exactly — `find_by_text` compares raw text, not the built regex. So
-`:Spotlight add error` (word-bounded, from the cursor path) and a visually
-selected `error` (always literal) would collide as "the same spotlight" only
-if their `text` fields are identical strings, which they are here — but a
+an `error` taken from the cursor (word-bounded) and `:Spotlight add error` or a
+visually selected `error` (both literal) are "the same spotlight", because
+their `text` fields are identical strings — but a
 selection of `Error` (capital) is a *different* spotlight from `error`,
 because matching is `\C`-pinned and toggle identity is exact-text, not
 case-folded.
@@ -71,8 +71,8 @@ selected bytes literally, with **no** word-boundary wrapping, regardless of
 text lights up `err` everywhere, including inside `error`. That's correct —
 selecting is an explicit "match exactly this" — but it's the opposite of what
 `<leader>sK` on `err` under the cursor would give you (cursor resolution would
-likely resolve the wider identifier via `<cword>`, get word-bounded, and never
-match `errors` at all). If a spotlight is matching more than you expected,
+resolve the whole identifier around it, get word-bounded, and never match
+inside a longer word). If a spotlight is matching more than you expected,
 check whether it came from a selection. `<leader>sk` (this occurrence only)
 sidesteps the whole question — it never widens past the one spot you pointed
 at, selection or not.
@@ -200,14 +200,13 @@ action reintroduces that pause on the existing "this occurrence only" toggle.
 
 ## Restart discipline: `VimEnter` loads once, `VimLeavePre` flushes once
 
-Persisted spotlights come back on `VimEnter`, deliberately not from
-`setup()` directly — a session plugin or `:cd` may not have settled the
-project root yet when `setup()` runs, and the store is keyed by git root. If
-you're scripting a startup sequence that changes directory or restores a
-session *after* `require("spotlight").setup()`, that's fine — the load
-happens later, on the `VimEnter` autocmd, not at `setup()` time. What doesn't
-work is expecting `spotlight.spotlights()` to already reflect the persisted
-set inside `setup()`'s own callback.
+When `setup()` runs during startup, persisted spotlights come back on
+`VimEnter`, not from `setup()` itself — a session plugin or `:cd` may not have
+settled the project root yet, and the store is keyed by git root. So a startup
+sequence that changes directory or restores a session *after*
+`require("spotlight").setup()` is fine, and `spotlight.spotlights()` does not
+reflect the persisted set yet right after that `setup()`. A `setup()` that runs
+after `VimEnter` (lazy loading, e.g. `VeryLazy`) loads them right away.
 
 On the way out, writes are debounced during normal use (a burst of toggles
 collapses into one save), but `VimLeavePre` flushes immediately — so the

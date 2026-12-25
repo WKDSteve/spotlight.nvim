@@ -4,8 +4,7 @@
 --- A persistence exception is recorded against the *file path relative to the
 --- project root*, not the buffer number: a buffer number is gone the moment the
 --- file is closed, and the point of the exception is that it survives
---- reopening the same file (and, since the store is keyed per project, moving
---- the checkout to another machine).
+--- reopening the same file.
 ---
 --- Cross-platform: paths are normalized to forward slashes and the root prefix
 --- is compared case-insensitively on Windows, where `C:\Repos\x` and

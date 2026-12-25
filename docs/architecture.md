@@ -118,7 +118,7 @@ have a reason rather than a vibe.
 
 **Nothing is executed, nothing is fetched, nothing is written outside the
 cache.** No shell-outs, no `io.*`, no jobs, no network. The only `vim.cmd`
-calls are two occurrences of the fixed literal `normal! zz` in `nav.lua`, with
+calls are the fixed literals `normal! zz` and `normal! m'` in `nav.lua`, with
 nothing interpolated; the quickfix window is opened through
 `lib.nvim.ui.list`, not by composing a command string. The only file written
 is the state snapshot, through `lib.nvim.store.project`.

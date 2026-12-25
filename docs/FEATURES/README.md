@@ -39,10 +39,10 @@ the config keys that change it. The full reference for those lives in
 
 ## Deliberately not here
 
-Four things are plausible, are not planned, and each would double the command
-surface: a regex mode, per-buffer or per-filetype scoping, automatic rules
-(`ERROR`/`WARN` highlighted for you), and set export/import. They go in when a
-real need shows up, not before.
+Three things are plausible, are not planned, and each would double the command
+surface: a regex mode, per-buffer or per-filetype scoping, and automatic rules
+(`ERROR`/`WARN` highlighted for you). They go in when a real need shows up, not
+before.
 
 Two further limits are consequences of choosing `matchadd()` over extmarks
 rather than oversights — match counts are computed on demand and never

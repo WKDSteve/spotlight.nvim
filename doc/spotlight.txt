@@ -113,7 +113,7 @@ With lazy.nvim:
 <
 `ft` is not a useful gate: logs arrive with every filetype, and often with none.
 
-setup() is safe to call once. Invalid config values are degraded to their
+Calling setup() again is safe. Invalid config values are degraded to their
 defaults rather than raising, and reported by |:checkhealth| — one bad line
 should not stop the plugin from loading.
 
@@ -191,7 +191,7 @@ One consequence follows directly: a "this occurrence only" spotlight is
 session-only. It is excluded from the persisted snapshot (a line/column pin
 does not mean anything after a restart the way a text pattern does — see
 |spotlight-persist|), and it is dropped automatically if its buffer is wiped
-out or a window switches away from that buffer.
+out. A window that switches to another buffer only stops showing it.
 
 Whether the rest needs special handling depends on which engine reads the
 pattern. `\%l`/`\%c` are evaluated by Vim's own machinery — |matchadd()|,
@@ -262,12 +262,12 @@ the same route tree.
     :Spotlight add {text}          add a spotlight for the literal {text}
     :Spotlight remove {text}       remove the spotlight matching {text}
     :Spotlight clear               remove every spotlight
-    :Spotlight list [jump|remove|lock|line]
+    :Spotlight list [jump|remove|lock|line] [filter]
                                    open the list; "remove" deletes on select,
                                    "lock" toggles the lock, "line" toggles
                                    whole-line rendering
-    :Spotlight next                jump to the next occurrence
-    :Spotlight prev                jump to the previous occurrence
+    :Spotlight[!] next             jump to the next occurrence
+    :Spotlight[!] prev             jump to the previous occurrence
     :Spotlight qf [text]           matching lines -> quickfix (current buffer)
     :Spotlight qf all [text]       same, across every loaded buffer
     :Spotlight yank [text]         matching lines -> unnamed register
@@ -277,7 +277,7 @@ the same route tree.
                                    permanently ({text}, or the cursor token)
     :Spotlight line [text]         toggle whole-line rendering for a spotlight
                                    ({text}, or the cursor token)
-    :Spotlight persist {state}     on | off | default | status
+    :Spotlight persist [state]     on | off | default | status (default)
     :Spotlight sets save {name}    save the active spotlights as {name}
     :Spotlight sets switch {name}  clear + restore the saved set {name}
     :Spotlight sets delete {name}  delete the saved set {name}
@@ -421,7 +421,9 @@ match navigates that spotlight only: pressing `]k` on a request id means
 "follow this id", not "land on the next unrelated PID two lines down". Off any
 match, every spotlight is in scope, searched as one alternation.
 
-`nav.scope = "all"` always uses every spotlight.
+`nav.scope = "all"` always uses every spotlight. `:Spotlight! next` and
+`:Spotlight! prev` (or `next(true)` / `prev(true)` in Lua) do so for one jump
+only.
 
 A count prefix repeats the jump that many times, unimpaired-style: `3]k` is
 three one-step jumps, not "search three times faster". A step that finds
@@ -451,6 +453,11 @@ reason.
 The swatch is painted in the spotlight's own |Spotlight1| ... group, via
 ui.kit.select's rich items, so there is no rendering code in this
 plugin.
+
+`:Spotlight list [action] {filter}` narrows the rows before they are shown: a
+number selects that palette slot, any other text is matched against the
+highlight group (`Spotlight3`), the origin path and the spotlight's text,
+ignoring case.
 
 Match counts are computed when the list opens, and only then — the one O(buffer)
 operation here (see |spotlight-matchadd|). Above `list.count_max_lines` (default
@@ -530,7 +537,7 @@ text, not a navigable list": every line in the current buffer matching a
 spotlight — or one specific spotlight's, with `:Spotlight yank {text}` —
 yanked into the unnamed register, one line per match, in buffer order.
 
-Reuses the exact same scan as `:Spotlight qf` (`core.count.matching_lines`),
+Reuses the exact same scan as `:Spotlight qf` (`core.count.matching_lines_for`),
 so the `quickfix.max_entries` cap and the "each line reported once, even if
 several spotlights hit it" guarantee are identical — only the destination
 differs.
@@ -544,12 +551,14 @@ guess at up front.
 13. PERSISTENCE                                             *spotlight-persist*
 
 State lives in lib.nvim.store.project under the key `spotlight/state`, keyed by
-*git root* — so it works when you open the project from a subdirectory, and
-follows the checkout to another machine. Writes are debounced (a burst of
+the path of the *git root* — so it works when you open the project from a
+subdirectory. It is stored in Neovim's cache directory: it stays on this
+machine, and a moved checkout starts empty. Writes are debounced (a burst of
 toggles is one logical change) and flushed on |VimLeavePre|, so the last toggle
-before `:qa` is never the one lost. Loading happens once, on |VimEnter| — not
-directly from setup(), because a session or `:cd` plugin may not have settled
-the project root yet.
+before `:qa` is never the one lost. Loading happens once, on |VimEnter|,
+because a session or `:cd` plugin may not have settled the project root
+earlier; when setup() runs after |VimEnter| (lazy loading), it loads right
+away.
 
 Two independent switches cover both directions:
 >lua
@@ -686,6 +695,7 @@ to any key or called from your own code:
     spotlight.remove(text)         -- by exact text
     spotlight.clear()              -- all
     spotlight.list()               -- the list, selection jumps
+                                   -- (every list function takes a filter)
     spotlight.list_remove()        -- the list, selection removes
     spotlight.list_lock()          -- the list, selection toggles the lock
     spotlight.lock_set(text, value)   -- set the slot lock for `text`
@@ -872,8 +882,8 @@ boundary — but a statement of what is and is not trusted, so the limits below
 have a reason rather than a vibe.
 
 Nothing is executed, nothing is fetched, nothing is written outside the cache.
-No shell-outs, no `io.*`, no jobs, no network. The only `vim.cmd` calls are two
-occurrences of the fixed literal `normal! zz` in spotlight/nav.lua, with nothing
+No shell-outs, no `io.*`, no jobs, no network. The only `vim.cmd` calls are the
+fixed literals `normal! zz` and `normal! m'` in spotlight/nav.lua, with nothing
 interpolated; the quickfix window is opened through lib.nvim.ui.list rather than
 by composing a command string. The only file written is the state snapshot,
 through lib.nvim.store.project.
@@ -927,24 +937,26 @@ credentials, `:Spotlight persist off` is the switch that keeps them out of it
 20. LIB.NVIM INTEGRATION                                        *spotlight-lib*
 
 "WKDSteve/lib.nvim" and "WKDSteve/ui.nvim" are both required
-dependencies. Four modules are hard requirements:
+dependencies. Five modules are hard requirements:
 
+    lib.lua.config              the option merge behind setup()
     lib.nvim.bindings.usercmd.composer   the :Spotlight verb
     ui.kit.select (from ui.nvim)         the spotlight list (rich items)
     lib.nvim.ui.list            the quickfix filter (:Spotlight qf / yank)
     lib.nvim.bindings.keymap    the keymap preset
 
+Without lib.nvim.store.project nothing is persisted and no set can be saved.
 The rest are used when present and fall back to a native equivalent otherwise,
 so a partial install degrades a message rather than breaking a feature:
 
-    lib.nvim.store.project      per-project persistence
     lib.nvim.debounce           coalesced state saves
     lib.nvim.notify             namespaced notifications
     lib.nvim.logger             structured debug logs (|spotlight-debug|)
     lib.nvim.bindings.autocmd   guarded autocommands
     lib.nvim.ui.hl              highlight definition
     lib.nvim.cross.platform     Windows path-case detection
-    lib.nvim.dotrepeat          `.` repeats the normal-mode toggle
+    lib.nvim.dotrepeat          `.` repeats the normal-mode toggle (lost
+                                without it)
 
 |:checkhealth| lists each one with its status.
 

@@ -11,8 +11,9 @@ built on `lib.nvim.bindings.usercmd.composer`, the list itself on ui.nvim's
 `ui.kit.select` — soft-guarded in code but with no usable fallback, since a
 themed multi-line-item float is the whole feature — the quickfix filter on
 `lib.nvim.ui.list`, and the keymap preset on `lib.nvim.bindings.keymap`. The
-persistence, notify, autocmd, dot-repeat and debounce helpers degrade to
-native equivalents when absent. `:checkhealth spotlight` reports each module
+notify, autocmd and debounce helpers degrade to native equivalents when absent;
+without the dot-repeat helper `.` does not repeat the toggle, and without
+`lib.nvim.store.project` nothing is persisted. `:checkhealth spotlight` reports each module
 separately, with what it is used for — see [health.md](health.md).
 
 **Every install spec below lists both.** Leaving out `ui.nvim` still loads
@@ -23,7 +24,7 @@ Optional, each detected at runtime and degrading to nothing when absent:
 
 | | |
 | --- | --- |
-| `git` | Persistence keyed by git root. Without it, state falls back to the working directory |
+| a `.git` in the project | Persistence keyed by git root (found by looking for `.git`, no `git` binary is run). Without one, state is keyed by the working directory |
 | [hover.nvim](https://github.com/WKDSteve/hover.nvim) | The occurrence count over a spotlighted token |
 
 ## Which loading strategy

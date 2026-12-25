@@ -10,16 +10,17 @@
 local M = {}
 
 --- The lib.nvim modules spotlight genuinely needs, and what each one is for.
----@type { module: string, purpose: string, required: boolean }[]
+---`lost` marks an optional module without a fallback.
+---@type { module: string, purpose: string, required: boolean, lost?: boolean }[]
 local LIB_MODULES = {
   { module = "lib.nvim.bindings.usercmd.composer", purpose = "the :Spotlight verb", required = true },
   { module = "lib.nvim.ui.list", purpose = "the quickfix filter (:Spotlight qf / yank)", required = true },
-  { module = "lib.nvim.store.project", purpose = "per-project persistence", required = false },
+  { module = "lib.nvim.store.project", purpose = "per-project persistence and saved sets", required = false, lost = true },
   { module = "lib.nvim.debounce", purpose = "coalesced state saves", required = false },
   { module = "lib.nvim.notify", purpose = "namespaced notifications", required = false },
   { module = "lib.nvim.logger", purpose = "structured debug logs (spotlight.debug)", required = false },
   { module = "lib.nvim.bindings.keymap", purpose = "the keymap preset", required = true },
-  { module = "lib.nvim.dotrepeat", purpose = "`.` repeats the normal-mode toggle", required = false },
+  { module = "lib.nvim.dotrepeat", purpose = "`.` repeats the normal-mode toggle", required = false, lost = true },
   { module = "lib.nvim.bindings.autocmd", purpose = "guarded autocommands", required = false },
   { module = "lib.nvim.ui.hl", purpose = "highlight definition", required = false },
 }
@@ -68,6 +69,8 @@ function M.check()
       ok(("%s — %s"):format(entry.module, entry.purpose))
     elseif entry.required then
       error_(("%s missing — %s will not work"):format(entry.module, entry.purpose), { 'Install "WKDSteve/lib.nvim"' })
+    elseif entry.lost then
+      info(("%s missing — no fallback: %s is off"):format(entry.module, entry.purpose))
     else
       info(("%s missing — %s falls back to a native equivalent"):format(entry.module, entry.purpose))
     end

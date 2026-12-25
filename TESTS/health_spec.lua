@@ -213,6 +213,14 @@ function M.run()
     t.eq("lib.nvim: and not as an error", has(no_logger, "error", "lib.nvim.logger"), false)
   end)
 
+  -- A module without a native equivalent does not promise one.
+  t.without_modules({ "lib.nvim.store.project", "lib.nvim.dotrepeat" }, function()
+    local gone = collect(false)
+    for _, name in ipairs({ "lib.nvim.store.project", "lib.nvim.dotrepeat" }) do
+      t.ok("lib.nvim: " .. name .. " is reported without a fallback", has(gone, "info", name .. " missing — no fallback"))
+    end
+  end)
+
   -- ---------- the "lib.nvim is missing" arm must not call into lib.nvim ----------
   --
   -- `check()` reports a missing `usercmd.composer` as an error -- correctly, the
