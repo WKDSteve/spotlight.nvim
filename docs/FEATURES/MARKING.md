@@ -57,8 +57,8 @@ is — the one place this feature is not "the same mechanism, narrower input."
 It follows that a "this occurrence only" spotlight is **session-only**: it is
 excluded from the persisted snapshot (a line/column pin does not survive a
 restart the way a text pattern does), and it is dropped automatically if its
-buffer is wiped out (`BufWipeout`/`BufDelete`) or a window switches away from
-that buffer (`BufWinEnter` reconciliation). Whether the rest needs special
+buffer is wiped out (`BufWipeout`/`BufDelete`). A window that switches to
+another buffer only stops showing it (`BufWinEnter` reconciliation). Whether the rest needs special
 handling depends on which engine reads the pattern: `matchadd()` and
 `search()` evaluate `\%l`/`\%c`, so rendering and next/previous navigation
 need nothing. `vim.regex` does **not** evaluate them — it reports no match on

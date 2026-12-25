@@ -171,9 +171,10 @@ slot are tabulated in [BINDINGS.md](BINDINGS.md#highlight-groups).
 
 ## Persistence
 
-State lives in `lib.nvim.store.project` under `spotlight/state`, keyed by
-**git root** — so it also works when you open the project from a
-subdirectory, and follows the checkout to another machine.
+State lives in `lib.nvim.store.project` under `spotlight/state`, keyed by the
+path of the **git root** — so it also works when you open the project from a
+subdirectory. It is stored in Neovim's cache directory: it stays on this
+machine, and a moved checkout starts empty.
 
 Two independent switches cover both directions:
 

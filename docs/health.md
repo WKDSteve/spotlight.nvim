@@ -31,7 +31,7 @@ very different problems.
 | `lib.nvim.bindings.usercmd.composer` | **yes** | The `:Spotlight` verb does not exist at all |
 | `lib.nvim.ui.list` | **yes** | `:Spotlight qf` / `:Spotlight yank` cannot build the quickfix list |
 | `lib.nvim.bindings.keymap` | **yes** | The keymap preset is not bound |
-| `lib.nvim.store.project` | no | Per-project persistence; falls back to a native equivalent |
+| `lib.nvim.store.project` | no | Per-project persistence and saved sets; there is no fallback |
 | `lib.nvim.debounce` | no | Coalesced state saves |
 | `lib.nvim.notify` | no | Namespaced notifications |
 | `lib.nvim.logger` | no | Structured debug logs; `debug = true` falls back to `vim.notify` at DEBUG level |
@@ -43,9 +43,6 @@ A required module missing is reported as an **error** with the install line; an
 optional one as **info**, because the fallback is intended behaviour and not a
 defect.
 
-which-key is reported here too. Its absence is info, never a warning: mappings
-carry their own `desc` either way, and only the group label depends on it.
-
 ## `spotlight.nvim: ui.nvim`
 
 `ui.kit` moved out of `lib.nvim` into the separate
@@ -55,6 +52,10 @@ section with its own install hint rather than sharing `lib.nvim`'s.
 | Module | Required | What is lost without it |
 | --- | --- | --- |
 | `ui.kit.select` | **yes** | The spotlight list cannot open — this is the entire feature, so there is no fallback |
+
+which-key is reported in this section too. Its absence is info, never a warning:
+mappings carry their own `desc` either way, and only the group label depends on
+it.
 
 ## `spotlight.nvim: configuration`
 

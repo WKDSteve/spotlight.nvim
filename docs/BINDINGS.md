@@ -134,7 +134,7 @@ the whole reason `matchadd()` was chosen over extmarks.
 | `spotlight_windows` | `BufWipeout`, `BufDelete` | `*` | Drop every "this occurrence only" spotlight pinned to the buffer that just disappeared. |
 | `spotlight_highlights` | `ColorScheme` | `*` | Redefine `Spotlight1..8`. A colorscheme clears highlight groups it does not know about. Gated by `palette.reapply_on_colorscheme`. |
 | `spotlight_highlights` | `OptionSet` | `background` | Switch between `palette.colors` and `palette.colors_light`. |
-| `spotlight_persist` | `VimEnter` | `*` | Load the persisted snapshot, once. Not called directly from `setup()`: a session or `:cd` plugin may not have settled the project root yet, and the store is keyed by it. Gated by `persist.enable`. |
+| `spotlight_persist` | `VimEnter` | `*` | Load the persisted snapshot, once. During startup `setup()` leaves it to this event: a session or `:cd` plugin may not have settled the project root yet, and the store is keyed by it. A `setup()` that runs after `VimEnter` (lazy loading) loads right away. Gated by `persist.enable`. |
 | `spotlight_persist` | `VimLeavePre` | `*` | Flush a pending debounced save, so the last toggle before `:qa` is not the one lost. Gated by `persist.enable`. |
 
 ### Events spotlight.nvim fires

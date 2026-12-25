@@ -102,7 +102,8 @@ extra wiring.
 | `spotlight.import(items)` | any | `integer` | Clear the active spotlights and restore `items` (exclusive, re-validated); returns how many came back |
 | `spotlight.origin_path(origin)` | any | `string\|nil` | The absolute, slash-normalized path an exported item's `origin` points at (resolved against the current project root); nil for a missing/empty origin |
 
-Both are read-only and stable: the field names below are part of the contract.
+`spotlights()` and `colors()` are read-only, and the field names below are part of
+the contract.
 
 ### `spotlight.spotlights(opts?)`
 
