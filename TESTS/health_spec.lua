@@ -205,6 +205,13 @@ function M.run()
     t.ok("which-key: present is reported ok", has(wk, "ok", "which-key detected"))
   end)
 
+  t.without_modules({ "hover.registry" }, function()
+    t.ok("hover.nvim: absent is info", has(collect(false), "info", "hover.nvim not found"))
+  end)
+  t.with_modules({ ["hover.registry"] = {} }, function()
+    t.ok("hover.nvim: present is reported ok", has(collect(false), "ok", "hover.nvim detected"))
+  end)
+
   -- ---------- an optional lib.nvim module missing is info, not an error ----------
   t.without_modules({ "lib.nvim.logger" }, function()
     local no_logger = collect(false)
