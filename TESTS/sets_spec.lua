@@ -116,6 +116,38 @@ function M.run()
   vim.cmd("Spotlight sets list")
   sets.delete("cmdset")
 
+  -- ---------- a file with `persist off`: its tokens are not written into a set ----------
+  local persist = require("spotlight.persist")
+  registry.clear()
+  registry.add({ text = "kept-token", kind = "literal" }, { origin = "logs/a.log" })
+  registry.add({ text = "secret-token", kind = "literal" }, { origin = "logs/secret.log" })
+  local said_plain = t.notifications(function()
+    api.sets_save("off-set")
+  end)
+  t.eq("persist off: without it both are saved", sets.count("off-set"), 2)
+  t.ok("persist off: and nothing is said to be left out", not said_plain[1].msg:find("left out", 1, true))
+
+  persist.set_exception("logs/secret.log", false)
+  local said_off = t.notifications(function()
+    api.sets_save("off-set")
+  end)
+  t.eq("persist off: the token of that file is not in the set", sets.count("off-set"), 1)
+  t.contains("persist off: the message says so", said_off[1] and said_off[1].msg, "1 left out")
+  if pcall(require, "lib.nvim.store.project") then
+    local raw = vim.json.encode((require("lib.nvim.store.project").load("spotlight/sets")))
+    t.ok("persist off: nor in the file on disk", not raw:find("secret-token", 1, true))
+    t.contains("persist off: the other one is", raw, "kept-token")
+  end
+  t.eq("persist off: both stay active", registry.count(), 2)
+
+  -- `persist.default = false` is about the automatic snapshot; saving a set is an explicit request.
+  persist.set_exception("logs/secret.log", nil)
+  config.setup({ persist = { default = false } })
+  api.sets_save("off-set")
+  t.eq("persist.default=false: everything is saved", sets.count("off-set"), 2)
+  config.setup()
+  sets.delete("off-set")
+
   -- ---------- PERF-42: a write must not clobber a concurrent instance's set ----------
   --
   -- `sets.lua` caches the on-disk sets table for the session and never

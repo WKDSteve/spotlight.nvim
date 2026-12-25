@@ -55,6 +55,12 @@ rather than a hot toggle path. Buffer-scoped ("this occurrence only")
 spotlights are excluded from a saved set, for the same reason they are
 excluded from regular persistence.
 
+Spotlights created in a file with `:Spotlight persist off` are left out too, and
+the message says how many: such a token is not written to disk.
+`persist.default = false` alone leaves nothing out, since saving a set is an
+explicit request. A set saved earlier keeps what it holds until it is saved
+again or deleted.
+
 - **Module:** `sets.lua` (`M.save`, `M.switch`, `M.delete`, `M.names`,
   `M.count`)
 - **Usercmds:** `:Spotlight sets save {name}`, `:Spotlight sets switch

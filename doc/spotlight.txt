@@ -626,7 +626,11 @@ Persisted under a second, independent |lib.nvim.store.project| key
 hot toggle path. "This occurrence only" spotlights (|spotlight-here|) are
 excluded from a saved set, for the same reason they are excluded from
 regular persistence: a line/column pin means nothing outside the exact
-buffer state it was recorded from.
+buffer state it was recorded from. Spotlights created in a file with
+`:Spotlight persist off` are left out too, and the message says how many: such
+a token is not written to disk. `persist.default = false` alone leaves nothing
+out, since saving a set is an explicit request. A set saved earlier keeps what
+it holds until it is saved again or deleted.
 
 ==============================================================================
 15. COLORS                                                   *spotlight-colors*
