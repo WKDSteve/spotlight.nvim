@@ -18,7 +18,8 @@ The usual loop:
 
 `]k`/`[k` default to `nav.scope = "auto"`: standing inside a spotlight's own
 match, they follow *that* token; stand anywhere else and they walk every
-active spotlight in file order. This is easy to get backwards under pressure
+active spotlight in file order (the match of a `<leader>sk` spotlight does not
+narrow them either). This is easy to get backwards under pressure
 — if you meant "just this request id" and land off the highlight (say, on the
 timestamp two characters to its left), `]k` silently widens to all of them.
 When that matters, retoggle onto the token first, then navigate — the auto

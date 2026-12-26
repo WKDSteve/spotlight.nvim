@@ -50,8 +50,8 @@ one-step jumps). Built on `search()`, not a collected position list, so a jump
 costs the distance travelled rather than the size of the file, and it
 deliberately never touches the search register or `'hlsearch'`. With
 `nav.scope = "auto"` (the default), a cursor sitting inside one spotlight's
-match navigates only that spotlight; off any match, all spotlights are
-searched together.
+match navigates only that spotlight; off any match (or inside the match of a
+"this occurrence only" spotlight), all spotlights are searched together.
 
 ### Forcing the session-wide search
 
@@ -111,7 +111,7 @@ ones, and the buffer loop itself stops (not just the entry list) the moment
 one buffer's scan reports truncation.
 
 - **Module:** `qf.lua` (`M.fill`, `M.fill_all`), `core/count.lua`
-  (`M.matching_lines`, `M.scannable_buffers`)
+  (`M.matching_lines_for`, `M.scannable_buffers`)
 - **Keymaps:** `<leader>sq`
 - **Usercmds:** `:Spotlight qf [text]`, `:Spotlight qf all [text]`
 - **Config:** `quickfix.open` (default `true`), `quickfix.title`,

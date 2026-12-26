@@ -28,7 +28,7 @@ window, not to the file. A text change needs no invalidation at all, because
 nothing position-shaped was ever stored. There is deliberately no
 `TextChanged` and no `CursorMoved` autocommand anywhere in this plugin.
 
-The price is that a match is window-local, so ~30 lines of bookkeeping
+The price is that a match is window-local, so a little bookkeeping
 (`window -> { spotlight id -> match id }`) plus three window autocommands make
 it look global. That trade is the plugin.
 
@@ -83,7 +83,7 @@ lua/spotlight/
   integrations/
     menu.lua             context-menu entries (soft)
   util/
-    lib.lua              guarded lib.nvim bridge (notify/map/autocmd/hl/debounce/logger/dotrepeat)
+    lib.lua              guarded lib.nvim bridge (notify/autocmd/hl/debounce/logger/dotrepeat)
     path.lua             project-relative file keys (cross-platform)
   health.lua
   @types/init.lua
@@ -120,13 +120,16 @@ have a reason rather than a vibe.
 cache.** No shell-outs, no `io.*`, no jobs, no network. The only `vim.cmd`
 calls are the fixed literals `normal! zz` and `normal! m'` in `nav.lua`, with
 nothing interpolated; the quickfix window is opened through
-`lib.nvim.ui.list`, not by composing a command string. The only file written
-is the state snapshot, through `lib.nvim.store.project`.
+`lib.nvim.ui.list`, not by composing a command string. The only things written
+are the state snapshot and the saved sets, both through
+`lib.nvim.store.project`.
 
 **Regexes cannot backtrack pathologically.** Every pattern handed to Vim is
-built by `core/pattern.lua` as `\C\V` plus escaped literal text — no
-quantifiers, no groups, no alternation *inside* a branch. So no input, however
-crafted, can produce catastrophic backtracking. `\V` (very nomagic) also
+built by `core/pattern.lua` as `\C\V` (`\c\V` with `match.ignore_case`) plus
+escaped literal text, with at most word boundaries or line/column atoms around
+it — no groups and no alternation *inside* a branch, and the only quantifier is
+the fixed `.*` pair of whole-line rendering. So no input, however crafted, can
+produce catastrophic backtracking. `\V` (very nomagic) also
 reduces escaping to a single character, the backslash, which is why the escape
 is one substitution rather than a character class that could fall out of sync
 with Vim's magic rules.
@@ -145,7 +148,7 @@ traversal to traverse.
 
 **Config values are sanitized, not trusted.** Invalid colors and unparseable
 Lua patterns are dropped, numbers are range-checked, and `list.swatch` has
-newlines stripped — it is written into a chooser buffer line, where
+newlines replaced with spaces — it is written into a chooser buffer line, where
 `nvim_buf_set_lines` treats an embedded newline as a hard error rather than as
 two lines.
 

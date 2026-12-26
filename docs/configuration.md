@@ -11,10 +11,11 @@ applies, and `:checkhealth spotlight` lists exactly what was rejected. One bad
 line should not stop the plugin from loading.
 
 Unknown keys are rejected the same way, **before** they are merged in — a
-typo like `spotlight.setup({ mach = { max = 7 } })` is reported (with a
-"did you mean" hint when one is close) instead of sitting in the config as an
-inert field while the option you actually meant to set silently keeps its
-default. `keymaps` is the one section that also accepts a plain `false` in
+typo like `spotlight.setup({ mach = { max = 7 } })` is listed by
+`:checkhealth spotlight` (with a "did you mean" hint when one is close)
+instead of sitting in the config as an inert field while the option you
+actually meant to set silently keeps its default. `setup()` itself shows no
+message for it. `keymaps` is the one section that also accepts a plain `false` in
 place of a table — see [Keymaps](#keymaps).
 
 ## Table of contents
@@ -228,9 +229,9 @@ vim.keymap.set("n", "<leader>hH", spotlight.toggle, { desc = "spotlight: toggle 
 vim.keymap.set("x", "<leader>hH", spotlight.toggle_selection, { desc = "spotlight: toggle every occurrence (selection)" })
 ```
 
-Because the actions are declared through `lib.nvim`'s keymap registry, a typo
-in an override (`toggl_here = "…"`) is **reported** rather than silently
-binding nothing.
+A typo in an override (`toggl_here = "…"`) is rejected like any other unknown
+key and **listed by `:checkhealth spotlight`**; the action it was meant for
+keeps its default key.
 
 One rule worth keeping when you rebind: **no `lhs` should be a prefix of
 another**. A mapping that is also the prefix of a longer one costs a

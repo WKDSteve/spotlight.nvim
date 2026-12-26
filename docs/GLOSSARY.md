@@ -30,7 +30,7 @@ read more. How to use the commands is in [commands.md](commands.md).
 | Term | Meaning here | More |
 | --- | --- | --- |
 | **Literal match** | A spotlight's text is searched as it is, not as a regex, and case-sensitive unless `match.ignore_case` is set. | [MARKING.md](FEATURES/MARKING.md#case-pinned-matching) |
-| **Word boundary by shape** | Whether a match must stand alone as a word depends on what the token starts and ends with. | [configuration.md](configuration.md#word-boundaries-follow-the-tokens-shape) |
+| **Word boundary by shape** | A token taken from under the cursor must stand alone as a word only if it consists entirely of letters, digits and `_`. | [configuration.md](configuration.md#word-boundaries-follow-the-tokens-shape) |
 | **`matchadd()` rather than extmarks** | Neovim keeps the pattern and evaluates it for the visible lines, so no positions are stored and a large file costs no more. | [architecture.md](architecture.md#why-matchadd-and-not-extmarks) |
 
 ## Neovim

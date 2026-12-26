@@ -53,7 +53,9 @@ is asking.
   the buffer under the cursor. `:Spotlight qf` is what answers across files.
 - **Exact text match.** The spotlight's `text` is compared to the token under
   the cursor as written. A spotlight created from `req-42abc` does not answer
-  for `req-42abcd`.
+  for `req-42abcd`. The token here is the run of letters, digits, `_`, `.`,
+  `-` and `:` around the cursor, so a spotlight whose text contains anything
+  else (a space, `@`, `/`) gets no hover.
 
 ## Soft in both directions
 

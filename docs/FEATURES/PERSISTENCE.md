@@ -63,9 +63,10 @@ for the session only: after a restart, saving overwrites without asking.
 
 Persisted
 under a second, independent project key (`spotlight/sets`, alongside the
-main `spotlight/state`), written synchronously on every `save`/`switch`/
-`delete` rather than debounced, since these are rare, deliberate commands
-rather than a hot toggle path. Buffer-scoped ("this occurrence only")
+main `spotlight/state`), written synchronously on every `save` and `delete`
+(a `switch` leaves it alone and writes the state snapshot at once) rather than
+debounced, since these are rare, deliberate commands rather than a hot toggle
+path. Buffer-scoped ("this occurrence only")
 spotlights are excluded from a saved set, for the same reason they are
 excluded from regular persistence.
 

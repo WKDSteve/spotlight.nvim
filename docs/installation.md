@@ -125,5 +125,7 @@ require("spotlight").setup()
 :checkhealth spotlight
 ```
 
-Set `vim.g.loaded_spotlight = 1` before the plugin is sourced to disable it
-entirely without removing it.
+`vim.g.loaded_spotlight` only guards `plugin/spotlight.lua`, which defines
+nothing else: setting it does not switch the plugin off once `setup()` is
+called. To disable the plugin, do not call `setup()` (with lazy.nvim,
+`enabled = false`).
