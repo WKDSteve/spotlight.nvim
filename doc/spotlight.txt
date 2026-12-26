@@ -170,7 +170,8 @@ Or bind the actions yourself — they are plain functions (|spotlight-api|):
     vim.keymap.set("n", "<leader>hH", require("spotlight").toggle)
 <
 which-key is a soft dependency. When installed, the preset's leader prefix is
-labelled as a "Spotlight" group; per-key descriptions come from each mapping's
+labelled as a "Spotlight" group (only while `toggle` keeps the form
+`<leader>`, group key, letter); per-key descriptions come from each mapping's
 own `desc`, so nothing else is registered.
 
                                                               *spotlight-here*
@@ -419,7 +420,8 @@ are left untouched; spotlights are a parallel marking system.
 With `nav.scope = "auto"` (the default), a cursor sitting inside one spotlight's
 match navigates that spotlight only: pressing `]k` on a request id means
 "follow this id", not "land on the next unrelated PID two lines down". Off any
-match, every spotlight is in scope, searched as one alternation.
+match (or inside the match of a "this occurrence only" spotlight), every
+spotlight is in scope, searched as one alternation.
 
 `nav.scope = "all"` always uses every spotlight. `:Spotlight! next` and
 `:Spotlight! prev` (or `next(true)` / `prev(true)` in Lua) do so for one jump
@@ -649,9 +651,10 @@ names the rest; the saved set keeps all of it until you save under its name.
 
 Persisted under a second, independent |lib.nvim.store.project| key
 (`spotlight/sets`, alongside the main `spotlight/state` used by
-|spotlight-persist|), written synchronously on every `save`/`switch`/
-`delete` rather than debounced — these are rare, deliberate commands, not a
-hot toggle path. "This occurrence only" spotlights (|spotlight-here|) are
+|spotlight-persist|), written synchronously on every `save` and `delete` (a
+`switch` leaves it alone and writes the state snapshot at once) rather than
+debounced — these are rare, deliberate commands, not a hot toggle path.
+"This occurrence only" spotlights (|spotlight-here|) are
 excluded from a saved set, for the same reason they are excluded from
 regular persistence: a line/column pin means nothing outside the exact
 buffer state it was recorded from. Spotlights created in a file with
@@ -894,9 +897,9 @@ up", so the debug switch logs exactly the four decisions that answer it:
   - Which resolver pattern won, with its index in `cursor.patterns`. A
     surprising token almost always means a broader pattern sits ahead of the
     specific one you expected.
-  - Which windows the ledger applied to or skipped as ineligible, and any
-    `matchadd()` call Vim rejected — the one way a spotlight can silently fail
-    to appear at all.
+  - Which windows the ledger skipped as ineligible (floating or invalid), and
+    any `matchadd()` call Vim rejected — the one way a spotlight can silently
+    fail to appear at all.
   - What the snapshot filter kept and dropped, which is the answer to "my
     spotlights did not come back".
   - Whether navigation narrowed to the spotlight under the cursor or searched
@@ -922,12 +925,14 @@ Nothing is executed, nothing is fetched, nothing is written outside the cache.
 No shell-outs, no `io.*`, no jobs, no network. The only `vim.cmd` calls are the
 fixed literals `normal! zz` and `normal! m'` in spotlight/nav.lua, with nothing
 interpolated; the quickfix window is opened through lib.nvim.ui.list rather than
-by composing a command string. The only file written is the state snapshot,
-through lib.nvim.store.project.
+by composing a command string. The only things written are the state snapshot
+and the saved sets, both through lib.nvim.store.project.
 
 Regexes cannot backtrack pathologically. Every pattern handed to Vim is built as
-`\C\V` plus escaped literal text — no quantifiers, no groups, no alternation
-inside a branch — so no input, however crafted, can produce catastrophic
+`\C\V` (`\c\V` with `match.ignore_case`) plus escaped literal text, with at
+most word boundaries or line/column atoms around it — no groups, no
+alternation inside a branch, and the only quantifier is the fixed `.*` pair of
+whole-line rendering — so no input, however crafted, can produce catastrophic
 backtracking. A "this occurrence only" spotlight (|spotlight-here|) adds only
 `\%<line>l\%<col>c` ahead of that same literal body — fixed, zero-width
 position assertions, not quantified or user-controlled beyond the two numbers
@@ -962,7 +967,8 @@ files of its own, so there is nothing for a traversal to traverse.
 
 Config values are sanitized rather than trusted: invalid colors and unparseable
 Lua patterns are dropped, numbers range-checked, and `list.swatch` has newlines
-stripped (it is written into a chooser buffer line, where |nvim_buf_set_lines()|
+replaced with spaces (it is written into a chooser buffer line, where
+|nvim_buf_set_lines()|
 treats an embedded newline as a hard error).
 
 One thing to be aware of rather than reassured about: spotlighted tokens are
