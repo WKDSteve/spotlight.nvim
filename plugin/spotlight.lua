@@ -6,3 +6,5 @@ if vim.g.loaded_spotlight then
   return
 end
 vim.g.loaded_spotlight = 1
+-- Tells `setup()` that the guard above was set here and not by the user.
+vim.g.spotlight_sourced = 1

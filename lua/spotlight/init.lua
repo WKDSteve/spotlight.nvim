@@ -728,6 +728,10 @@ end
 ---@param opts Spotlight.Config|nil
 ---@return nil
 function M.setup(opts)
+  -- `vim.g.loaded_spotlight` set before plugin/spotlight.lua ran: the user switched the plugin off.
+  if vim.g.loaded_spotlight and not vim.g.spotlight_sourced then
+    return
+  end
   config.setup(opts)
   palette.apply()
   persist.setup()
