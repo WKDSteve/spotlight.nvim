@@ -141,8 +141,9 @@ window; the float is in `spotlight-list-float.sheet.lua`.
 
 **`lua/spotlight/@types/init.lua`.** Annotations only, no runtime code.
 
-**`plugin/spotlight.lua`.** A three-line `vim.g.loaded_spotlight` guard with no
-branch worth asserting, and `-u NONE` never sources it anyway.
+**`plugin/spotlight.lua`.** The load guard; `plugin_guard_spec.lua` sources it
+itself (`-u NONE` does not) and checks that a preset `vim.g.loaded_spotlight`
+switches `setup()` off.
 
 **`config/DEFAULTS.lua` as a data table.** Its *values* are asserted wherever
 they are the fallback a normalizer reaches for; the table itself carries no logic.

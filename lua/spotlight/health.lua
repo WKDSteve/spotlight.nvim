@@ -180,7 +180,9 @@ function M.check()
 
   -- `keymaps = false` is the documented shorthand for "bind nothing".
   local keymaps = config.get("keymaps")
-  if type(keymaps) == "table" and keymaps.preset then
+  if vim.g.loaded_spotlight and not vim.g.spotlight_sourced then
+    info("switched off: vim.g.loaded_spotlight was set before the plugin loaded, setup() does nothing")
+  elseif type(keymaps) == "table" and keymaps.preset then
     local bound = {}
     for _, name in ipairs({ "toggle_here", "toggle", "list", "clear", "quickfix", "line", "next", "prev" }) do
       if type(keymaps[name]) == "string" and keymaps[name] ~= "" then

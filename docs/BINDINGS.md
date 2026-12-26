@@ -177,4 +177,4 @@ them; the signatures and return values are in [api.md](api.md).
 
 | Variable | Purpose |
 | --- | --- |
-| `vim.g.loaded_spotlight` | Load guard of `plugin/spotlight.lua`, set by that file itself. The file defines nothing else, so the variable does not stop `setup()`; to disable the plugin, do not call `setup()`. |
+| `vim.g.loaded_spotlight` | Load guard. Set it to `1` before the plugin is sourced to disable it: `setup()` then does nothing. |

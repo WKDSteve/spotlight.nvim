@@ -16,6 +16,11 @@ function M.run()
   vim.cmd.source(guard)
   spotlight.setup({})
   t.eq("switched off: setup() registers no command", commands(), false)
+  local reports = t.health_reports(function()
+    require("spotlight.health").check()
+  end)
+  t.ok("switched off: health says so", t.has_report(reports, "info", "switched off"))
+  t.ok("switched off: health names no preset", not t.has_report(reports, "ok", "keymap preset: on"))
 
   vim.g.loaded_spotlight = nil
   vim.cmd.source(guard)
