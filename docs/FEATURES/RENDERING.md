@@ -59,7 +59,7 @@ part of the stored snapshot) and is reachable from the list
 
 ## Applied in every window
 
-`matchadd()` is window-local, so a roughly 30-line ledger
+`matchadd()` is window-local, so a small ledger
 (`window -> { spotlight id -> match id }`) plus three window autocommands make
 a spotlight look global: new splits, buffers shown in an existing window, and
 new tabs are all filled automatically, and a closed window's ledger entry is

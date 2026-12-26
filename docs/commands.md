@@ -70,7 +70,9 @@ substring, case-insensitive.
 `!` ignores `nav.scope` for that one jump and searches every spotlight. It is
 per call, not a mode: the next plain jump narrows again. With the default
 `nav.scope = "auto"`, a plain jump from inside a spotlight's match follows
-*that* spotlight and a jump from anywhere else walks all of them.
+*that* spotlight and a jump from anywhere else walks all of them. A "this
+occurrence only" spotlight does not narrow the search: a jump from inside its
+match walks all of them too.
 
 ## Extracting matches
 

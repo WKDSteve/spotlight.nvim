@@ -19,8 +19,9 @@ happened", and each one names a different cause:
 - **Which resolver pattern won**, with its index — a surprising token almost
   always means a broader pattern sits ahead of the specific one you expected.
   See [configuration.md](configuration.md#token-resolution).
-- **Which windows the ledger applied to or skipped**, and any `matchadd()` call
-  Vim rejected — the one way a spotlight can silently fail to appear.
+- **Which windows the ledger skipped as ineligible** (floating or invalid), and
+  any `matchadd()` call Vim rejected — the one way a spotlight can silently
+  fail to appear.
 - **What the snapshot filter kept and dropped** — the answer to "my spotlights
   did not come back".
 - **Whether navigation narrowed to one spotlight or searched them all** — the

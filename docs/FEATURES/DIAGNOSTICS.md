@@ -22,7 +22,7 @@ Section by section, and what each warning means, is in
 
 `debug = true` logs exactly the four decisions that answer "why did nothing
 light up": which cursor-resolver pattern won and its index, which windows the
-match ledger applied to or skipped (and any `matchadd()` rejection), what the
+match ledger skipped as ineligible (and any `matchadd()` rejection), what the
 persisted snapshot filter kept and dropped, and whether navigation narrowed to
 one spotlight or searched them all. Routed through `lib.nvim.logger` when
 available (one `spotlight` instance, inspectable with `:LibLogger`), falling

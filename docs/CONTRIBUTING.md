@@ -20,7 +20,8 @@ require("spotlight").setup({})
 ```
 
 [lib.nvim](https://github.com/WKDSteve/lib.nvim) has to be on the runtime
-path too. Nothing else — no Treesitter, no LSP, no external binary.
+path too, and [ui.nvim](https://github.com/WKDSteve/ui.nvim) for the list.
+Nothing else — no Treesitter, no LSP, no external binary.
 
 Test against a genuinely large log, not a fixture. The purpose of this
 plugin is the file that is too big to open in anything else, and a change whose
@@ -71,12 +72,13 @@ a 200-line sample.
 | `lua/spotlight/core/registry.lua` | The spotlight list and the single change event everything funnels through |
 | `lua/spotlight/core/events.lua` | The coalesced `User SpotlightChanged` autocommand, fed by the registry's change point and `palette.apply()` |
 | `lua/spotlight/core/match.lua` | The `matchadd()` bookkeeping: window → spotlight id → match id |
-| `lua/spotlight/core/pattern.lua` | Token resolution — the ordered pattern list that sees what `<cword>` cannot |
+| `lua/spotlight/core/pattern.lua` | Literal token → Vim regex (escaping, case, word boundaries, position and line atoms) |
+| `lua/spotlight/cursor.lua` | Token resolution — the ordered pattern list that sees what `<cword>` cannot — and the selection reader |
 | `lua/spotlight/core/palette.lua` | The eight colors, the round-robin, the locks, dark and light |
 | `lua/spotlight/core/count.lua` | On-demand match counting |
 | `lua/spotlight/ui/list.lua` | The list: swatch, token, count, jump |
 | `lua/spotlight/integrations/menu.lua` | The context-menu entries |
-| `lua/spotlight/bindings/` | `usrcmds.lua`, `keymaps.lua`, `autocmds.lua` — the last of which is the three window autocommands that make a window-local match look global |
+| `lua/spotlight/bindings/` | `usrcmds.lua`, `keymaps.lua`, `autocmds.lua` — the last of which holds the window autocommands that make a window-local match look global, plus the colorscheme and persistence ones |
 | `lua/spotlight/config/` | `DEFAULTS.lua` and the validating `get` |
 | `lua/spotlight/util/` | The lib.nvim delegates and path handling |
 | `doc/`, `docs/` | The vimdoc, and everything the README links to |
@@ -117,13 +119,13 @@ Exit 0 is a pass. testing.nvim and lib.nvim are expected as sibling checkouts
 every place it searched when one is missing). `scripts/test.sh --file config`
 runs only the matching spec files.
 [GitHub Actions](../.github/workflows/ci.yml) runs it plus stylua and luacheck
-on every push and pull request to `main`.
+on every push to `main` or a `ci/**` branch and on every pull request.
 
 Every `*_spec.lua` under `TESTS/` is discovered, so there is no list to extend.
 Each spec file runs in an editor of its own and must therefore be independent of
 the others: each one sets the config and clears the registry itself instead of
-inheriting a predecessor's state. `TESTS/minimal_init.lua` runs `setup()` once
-per editor, because a few specs drive `:Spotlight ...` without calling it.
+inheriting a predecessor's state. `TESTS/minimal_init.lua` only puts the plugin
+and its dependencies on the runtimepath; it calls no `setup()`.
 
 `hardening_spec.lua` covers the bounded inputs. If you add a bound, add a case
 there rather than trusting the default to hold.

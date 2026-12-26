@@ -29,7 +29,7 @@ very different problems.
 | Module | Required | What is lost without it |
 | --- | --- | --- |
 | `lib.nvim.bindings.usercmd.composer` | **yes** | The `:Spotlight` verb does not exist at all |
-| `lib.nvim.ui.list` | **yes** | `:Spotlight qf` / `:Spotlight yank` cannot build the quickfix list |
+| `lib.nvim.ui.list` | **yes** | `require("spotlight")` itself fails: the quickfix filter (`:Spotlight qf`) loads it at startup |
 | `lib.nvim.bindings.keymap` | **yes** | The keymap preset is not bound |
 | `lib.nvim.store.project` | no | Per-project persistence and saved sets; there is no fallback |
 | `lib.nvim.debounce` | no | Coalesced state saves |
@@ -40,8 +40,8 @@ very different problems.
 | `lib.nvim.ui.hl` | no | Highlight definition |
 
 A required module missing is reported as an **error** with the install line; an
-optional one as **info**, because the fallback is intended behaviour and not a
-defect.
+optional one as **info**, because the plugin keeps working: with a native
+fallback, or without that one feature (persistence and sets, dot-repeat).
 
 ## `spotlight.nvim: ui.nvim`
 
@@ -55,7 +55,7 @@ section with its own install hint rather than sharing `lib.nvim`'s.
 
 which-key is reported in this section too. Its absence is info, never a warning:
 mappings carry their own `desc` either way, and only the group label depends on
-it.
+it. So is hover.nvim, again as info when absent.
 
 ## `spotlight.nvim: configuration`
 

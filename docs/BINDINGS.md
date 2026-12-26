@@ -28,7 +28,7 @@ config value under `keymaps.*`; setting one to `false` drops just that mapping.
 | `<leader>sL` | n | `list` | `keymaps.list` | Open the spotlight list (swatch + token + count) |
 | `<leader>sC` | n | `clear` | `keymaps.clear` | Remove every spotlight |
 | `<leader>sq` | n | `quickfix` | `keymaps.quickfix` | Matching lines → quickfix list |
-| `<leader>sW` | n | `line_toggle` | `keymaps.line` | Toggle **whole-line** rendering for the spotlight the token under the cursor belongs to. Refused if that token has no spotlight yet — line mode is a property of one that exists |
+| `<leader>sW` | n | `line_toggle` | `keymaps.line` | Toggle **whole-line** rendering for the spotlight the token under the cursor belongs to. Refused if that token has no spotlight yet — line mode is a property of one that exists. A "this occurrence only" spotlight is not found this way; use `:Spotlight list line` |
 | `]k` | n | `next` | `keymaps.next` | Jump to the next occurrence. A count prefix repeats the jump that many times (`3]k` = three one-step jumps, `unimpaired`-style), stopping early rather than erroring if fewer occurrences remain |
 | `[k` | n | `prev` | `keymaps.prev` | Jump to the previous occurrence. Same count support as `]k` |
 
@@ -177,4 +177,4 @@ them; the signatures and return values are in [api.md](api.md).
 
 | Variable | Purpose |
 | --- | --- |
-| `vim.g.loaded_spotlight` | Load guard. Set it to `1` before the plugin is sourced to disable it entirely. |
+| `vim.g.loaded_spotlight` | Load guard of `plugin/spotlight.lua`, set by that file itself. The file defines nothing else, so the variable does not stop `setup()`; to disable the plugin, do not call `setup()`. |

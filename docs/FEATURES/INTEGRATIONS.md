@@ -28,7 +28,8 @@ which-key is absent.
 
 The prefix is derived from the configured `keymaps.toggle` value rather than
 hard-coded, so moving the preset to a different leader group puts the label
-there too.
+there too — as long as `toggle` keeps the form `<leader>`, group key, letter;
+with any other form no group label is set.
 
 - **Module:** declared in `bindings/keymaps.lua`'s spec (`which_key = { group
   = "Spotlight" }`), applied by `lib.nvim.bindings.keymap`
@@ -85,8 +86,8 @@ preview tabs. If a shared screen must not show what you marked, set mdview's
 spotlights **per case**: it saves what you marked into the case folder and puts
 it back when you open that case, so "these markings are from case X, those from
 case Y" survives switching and restarting. It is built on `spotlight.export()` /
-`spotlight.import(items)` and the `User SpotlightChanged` event, nothing else;
-neither plugin requires the other.
+`spotlight.import(items)`, `spotlight.origin_path()` and the
+`User SpotlightChanged` event, nothing else; neither plugin requires the other.
 
 The spotlights are written as plain text into the case folder, so they can
 contain customer data — the same as the persisted snapshot in the cache
