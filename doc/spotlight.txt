@@ -117,6 +117,10 @@ Calling setup() again is safe. Invalid config values are degraded to their
 defaults rather than raising, and reported by |:checkhealth| — one bad line
 should not stop the plugin from loading.
 
+To switch the plugin off, set `vim.g.loaded_spotlight = 1` before it is
+sourced (with lazy.nvim in `init`): setup() then does nothing, and
+|:checkhealth| says so.
+
 ==============================================================================
 4. KEYMAPS                                                  *spotlight-keymaps*
 
