@@ -306,6 +306,13 @@ function M.run()
   guard.on_select({ value = "not a table" })
   t.eq("on_select: a malformed selection changes nothing", registry.count(), count_before)
 
+  -- ---------- a text with a newline ----------
+  registry.clear()
+  registry.add({ text = "two\nlines", kind = "literal" })
+  local multi = open_capturing()
+  t.ok("open: a newline in a text does not reach the row", not multi.items[1].lines[1]:find("\n", 1, true))
+  t.contains("open: the row still shows the text", multi.items[1].lines[1], "two lines")
+
   registry.clear()
   config.setup()
 end

@@ -41,7 +41,10 @@ local function row(item, n, swatch, partial)
   -- in the list from a global spotlight of the same text — the tag is the only
   -- place that distinction is visible outside `:checkhealth`. Same reasoning
   -- for a locked slot: nothing else in the list shows it.
-  local label = item.scope == "buffer" and (item.text .. "  (this occurrence only)") or item.text
+  -- A text can hold a newline: `add()` takes one, and a NUL byte of a selected line reads as one. A row
+  -- is one buffer line, and a newline in it raises when the chooser writes it.
+  local text = item.text:gsub("[\r\n]", " ")
+  local label = item.scope == "buffer" and (text .. "  (this occurrence only)") or text
   if item.locked then
     label = label .. "  (locked)"
   end
