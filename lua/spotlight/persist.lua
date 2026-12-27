@@ -343,7 +343,10 @@ function M.save_now()
   if not ok or saved == false then
     -- Still unsaved, so the exit tries once more.
     dirty = true
-    return false, tostring(ok and err or saved)
+    local why = tostring(ok and err or saved)
+    -- Said here: the debounced save, the flush and an import have nobody to hand it to.
+    lib.notify(("could not save the spotlights: %s"):format(why), vim.log.levels.WARN)
+    return false, why
   end
   dirty = false
   synced = { root = root, items = by_text, exceptions = vim.deepcopy(exceptions) }

@@ -191,6 +191,18 @@ function M.run()
     t.eq("flush: tries a failed save once more", full.attempts, 2)
   end)
 
+  -- The debounced save has no caller to hand the error to: it has to reach the user.
+  t.with_modules({ [STORE] = full, [DEBOUNCE] = sync_debounce() }, function()
+    persist.flush()
+    local notifications = t.notifications(function()
+      persist.save()
+    end)
+    t.eq("save: a refused debounced write warns", #notifications, 1)
+    t.contains("save: with the store's message", (notifications[1] or {}).msg, "write failed: disk full")
+    t.eq("save: at warning level", (notifications[1] or {}).level, vim.log.levels.WARN)
+    persist.flush()
+  end)
+
   -- A store with no clear() at all must not break the drop-the-file path.
   t.with_modules({ [STORE] = { load = function() end, save = function() end } }, function()
     registry.clear()
