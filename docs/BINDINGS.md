@@ -116,7 +116,11 @@ reference with arguments and behaviour: [commands.md](commands.md).**
 | `:Spotlight persist [on\|off\|default\|status]` | `persist_*` | Per-file persistence override; no argument = `status` |
 | `:Spotlight refresh` | `refresh` | Redefine the palette, re-apply every match |
 
-`toggle` and `here` are the only range-aware routes; `next`, `prev` and
+A `[text]`, `{text}`, `[filter]` or set `{name}` is the rest of the command line,
+blanks included.
+
+`toggle` and `here` are the only range-aware routes (a range typed by hand that
+is not the last selection's is refused); `next`, `prev` and
 `sets save` take a bang instead. Every keymap action has a command and vice versa: no feature
 exists only on a key.
 
