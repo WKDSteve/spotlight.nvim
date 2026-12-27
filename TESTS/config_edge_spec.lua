@@ -123,6 +123,10 @@ function M.run()
   falls_back("map.max_entries", { map = { max_entries = {} } }, 10000)
   falls_back("list.count_max_lines", { list = { count_max_lines = "lots" } }, 200000)
   falls_back("persist.debounce_ms", { persist = { debounce_ms = false } }, 500)
+  -- The value becomes a timer delay, so it has to be a whole, finite number.
+  falls_back("persist.debounce_ms", { persist = { debounce_ms = 1.5 } }, 500)
+  falls_back("persist.debounce_ms", { persist = { debounce_ms = math.huge } }, 500)
+  falls_back("persist.debounce_ms", { persist = { debounce_ms = 0 / 0 } }, 500)
 
   -- Zero is legal for count_max_lines (it means "never count") but not for the
   -- caps, which is the one asymmetry in that block.
