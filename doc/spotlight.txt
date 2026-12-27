@@ -286,6 +286,9 @@ the same route tree.
     :Spotlight winopt [state]      on | off | toggle (default) | status
     :Spotlight refresh             redefine the palette, re-apply everything
 
+A {text}, [filter] or set {name} is the rest of the command line, blanks
+included: `:Spotlight add connection refused` needs no escaping.
+
 `:'<,'>Spotlight toggle` works from a visual selection: the selection is read
 from the '< and '> marks, which become valid exactly when a `:` command runs.
 
