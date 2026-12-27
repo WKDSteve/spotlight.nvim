@@ -62,6 +62,26 @@ local function range_text(r)
 end
 
 ---@internal
+--- A free-text argument as typed. Neovim splits the command line at blanks and composer binds one word to an
+--- argument, the others land in `ctx.rest`: `add connection refused` would add "connection", and
+--- `sets delete my set` would delete the set "my". So the rest of the raw line is read back, with runs of
+--- blanks kept and the two escapes `<f-args>` knows (`\\ ` and `\\\\`) resolved.
+---@param ctx Lib.UserCmd.Composer.Ctx
+---@param value string|nil # What composer bound to the argument.
+---@param before integer|nil # Words between the subcommand and the argument.
+---@return string|nil
+local function free_text(ctx, value, before)
+  if not value or #ctx.rest == 0 then
+    return value
+  end
+  local line = ctx.raw.args:gsub("^%s+", "")
+  for _ = 1, #ctx.path + (before or 0) do
+    line = line:gsub("^%S+%s*", "", 1)
+  end
+  return (line:gsub("%s+$", ""):gsub("\\([\\%s])", "%1"))
+end
+
+---@internal
 --- `:Spotlight sets save`: ask (default No) before a save that would drop what a
 --- switch could not load; `!` saves without asking. Without a UI there is nobody
 --- to ask, so the API refuses and says why.
@@ -143,12 +163,13 @@ function M.setup()
         },
         desc = "Toggle a spotlight (cursor token, range selection, or explicit TEXT)",
         run = function(ctx)
-          if type(ctx.args.text) == "string" and ctx.args.text ~= "" then
-            local existing = require("spotlight.core.registry").find_by_text(ctx.args.text)
+          local typed = free_text(ctx, ctx.args.text)
+          if type(typed) == "string" and typed ~= "" then
+            local existing = require("spotlight.core.registry").find_by_text(typed)
             if existing then
-              api.remove(ctx.args.text)
+              api.remove(typed)
             else
-              api.add(ctx.args.text)
+              api.add(typed)
             end
             return
           end
@@ -197,7 +218,7 @@ function M.setup()
         args = { { name = "text", type = "STRING", desc = "Literal text to highlight" } },
         desc = "Add a spotlight for the literal TEXT",
         run = function(ctx)
-          api.add(ctx.args.text)
+          api.add(free_text(ctx, ctx.args.text))
         end,
       },
 
@@ -206,7 +227,7 @@ function M.setup()
         args = { { name = "text", type = "STRING", desc = "Text of the spotlight to remove (exact match)" } },
         desc = "Remove the spotlight matching TEXT exactly",
         run = function(ctx)
-          api.remove(ctx.args.text)
+          api.remove(free_text(ctx, ctx.args.text))
         end,
       },
 
@@ -240,7 +261,7 @@ function M.setup()
         run = function(ctx)
           -- The filter matches slot / highlight group / origin / text, so one
           -- token answers both "which colour" and "from which file".
-          local filter = ctx.args.filter
+          local filter = free_text(ctx, ctx.args.filter, 1)
           if ctx.args.action == "remove" then
             api.list_remove(filter)
           elseif ctx.args.action == "lock" then
@@ -276,7 +297,7 @@ function M.setup()
         args = { { name = "text", type = "STRING", optional = true, desc = TEXT_OF_ONE } },
         desc = "Matching lines to the quickfix list (all spotlights, or just TEXT's)",
         run = function(ctx)
-          api.quickfix(ctx.args.text)
+          api.quickfix(free_text(ctx, ctx.args.text))
         end,
       },
 
@@ -285,7 +306,7 @@ function M.setup()
         args = { { name = "text", type = "STRING", optional = true, desc = TEXT_OF_ONE } },
         desc = "Matching lines across every loaded buffer to the quickfix list",
         run = function(ctx)
-          api.quickfix_all(ctx.args.text)
+          api.quickfix_all(free_text(ctx, ctx.args.text))
         end,
       },
 
@@ -355,7 +376,7 @@ function M.setup()
         args = { { name = "text", type = "STRING", optional = true, desc = TEXT_OF_ONE } },
         desc = "Yank matching lines to the unnamed register (all spotlights, or just TEXT's)",
         run = function(ctx)
-          api.yank(ctx.args.text)
+          api.yank(free_text(ctx, ctx.args.text))
         end,
       },
 
@@ -364,7 +385,7 @@ function M.setup()
         args = { { name = "text", type = "STRING", optional = true, desc = TEXT_OF_CURSOR } },
         desc = "Toggle whether a spotlight keeps its palette slot permanently (TEXT, or the cursor token)",
         run = function(ctx)
-          api.lock_toggle(ctx.args.text)
+          api.lock_toggle(free_text(ctx, ctx.args.text))
         end,
       },
 
@@ -373,7 +394,7 @@ function M.setup()
         args = { { name = "text", type = "STRING", optional = true, desc = TEXT_OF_CURSOR } },
         desc = "Toggle whole-line rendering for a spotlight (TEXT, or the cursor token)",
         run = function(ctx)
-          api.line_toggle(ctx.args.text)
+          api.line_toggle(free_text(ctx, ctx.args.text))
         end,
       },
 
@@ -382,7 +403,7 @@ function M.setup()
         args = { { name = "text", type = "STRING", optional = true, desc = TEXT_OF_ONE } },
         desc = "Mark every matching line in the sign column (all spotlights, or just TEXT's)",
         run = function(ctx)
-          api.map(ctx.args.text)
+          api.map(free_text(ctx, ctx.args.text))
         end,
       },
 
@@ -400,7 +421,7 @@ function M.setup()
         bang = true,
         desc = "Save the active spotlights as a named set (overwrites; asks after a partial switch, ! does not)",
         run = function(ctx)
-          save_set(ctx.args.name, ctx.bang)
+          save_set(free_text(ctx, ctx.args.name), ctx.bang)
         end,
       },
 
@@ -409,7 +430,7 @@ function M.setup()
         args = { { name = "name", type = "SPOTLIGHT_SET_NAME" } },
         desc = "Clear the active spotlights and restore a saved set",
         run = function(ctx)
-          api.sets_switch(ctx.args.name)
+          api.sets_switch(free_text(ctx, ctx.args.name))
         end,
       },
 
@@ -418,7 +439,7 @@ function M.setup()
         args = { { name = "name", type = "SPOTLIGHT_SET_NAME" } },
         desc = "Delete a saved set (does not touch the active spotlights)",
         run = function(ctx)
-          api.sets_delete(ctx.args.name)
+          api.sets_delete(free_text(ctx, ctx.args.name))
         end,
       },
 

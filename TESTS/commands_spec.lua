@@ -117,6 +117,30 @@ function M.run()
   t.eq("api/spotlights: shrinking the snapshot does not shrink the live registry", registry.count(), 2)
   api.clear()
 
+  -- ---------- TEXT / NAME with blanks ----------
+  -- Composer binds one word to an argument; the command has to take the whole rest of the line.
+  vim.cmd("Spotlight add connection   refused")
+  t.eq("cmd/add: the whole text, runs of blanks kept", registry.all()[1].text, "connection   refused")
+  vim.cmd("Spotlight add two\\ words here")
+  t.eq("cmd/add: an escaped blank is a blank", registry.all()[2] and registry.all()[2].text, "two words here")
+  vim.cmd("Spotlight remove connection   refused")
+  t.eq("cmd/remove: the whole text names the spotlight", registry.count(), 1)
+  vim.cmd("Spotlight toggle two words here")
+  t.eq("cmd/toggle: ...and toggles it", registry.count(), 0)
+  local sets_called = {}
+  local real_save, real_delete = api.sets_save, api.sets_delete
+  api.sets_save = function(name)
+    sets_called.save = name
+  end
+  api.sets_delete = function(name)
+    sets_called.delete = name
+  end
+  vim.cmd("Spotlight! sets save my set")
+  vim.cmd("Spotlight sets delete my set")
+  api.sets_save, api.sets_delete = real_save, real_delete
+  t.eq("cmd/sets save: the whole name", sets_called.save, "my set")
+  t.eq("cmd/sets delete: the whole name, not its first word", sets_called.delete, "my set")
+
   -- ---------- preset keymaps ----------
   api.setup({ keymaps = { preset = true } })
   t.ok("keymaps: toggle_here (this occurrence only) bound in normal mode", mapped("<leader>sk", "n"))

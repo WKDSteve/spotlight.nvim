@@ -28,6 +28,9 @@ has is a route here, and every route has a matching function on the
 | `:Spotlight remove` | `{text}` | no | Remove the spotlight matching `text` exactly |
 | `:Spotlight clear` | — | no | Remove every spotlight |
 
+A `text`, `filter` or set `name` is the rest of the command line, blanks included:
+`:Spotlight add connection refused` needs no escaping.
+
 `:'<,'>Spotlight toggle` and `:'<,'>Spotlight here` work from a visual
 selection: the selection is read from the `'<`/`'>` marks, which is exactly
 when they become valid — by the time a `:` command runs, Visual mode has
