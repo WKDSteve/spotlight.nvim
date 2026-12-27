@@ -95,6 +95,17 @@ function M.run()
   vim.cmd("Spotlight winopt status")
 
   registry.clear()
+
+  -- ---------- win = 0 is the current window ----------
+  registry.add({ text = "zero", kind = "literal" })
+  local matches = #vim.fn.getmatches()
+  t.eq("win 0: the spotlight is matched once", matches, 1)
+  api.winopt_set(true, 0)
+  t.eq("win 0: opting out strips the matches at once", #vim.fn.getmatches(), 0)
+  api.winopt_set(false, 0)
+  t.eq("win 0: opting in adds them once", #vim.fn.getmatches(), 1)
+  registry.clear()
+  t.eq("win 0: and clear removes all of them", #vim.fn.getmatches(), 0)
 end
 
 return M

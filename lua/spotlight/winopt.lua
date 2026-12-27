@@ -25,11 +25,23 @@ local registry = require("spotlight.core.registry")
 
 local M = {}
 
+---@internal
+--- The window id `win` stands for. `0` is the usual way to say "the current one", but the match ledger
+--- is keyed by id: under `0` it would not find the window's matches, and would keep a second set.
+---@param win integer|nil
+---@return integer
+local function resolve(win)
+  if win == nil or win == 0 then
+    return vim.api.nvim_get_current_win()
+  end
+  return win
+end
+
 --- Whether `win` is opted out of spotlighting.
 ---@param win integer|nil # Defaults to the current window.
 ---@return boolean
 function M.is_disabled(win)
-  win = win or vim.api.nvim_get_current_win()
+  win = resolve(win)
   return vim.w[win].spotlight_disabled == true
 end
 
@@ -40,7 +52,7 @@ end
 ---@param win integer|nil # Defaults to the current window.
 ---@return nil
 function M.set_disabled(value, win)
-  win = win or vim.api.nvim_get_current_win()
+  win = resolve(win)
   vim.w[win].spotlight_disabled = value or nil
   if value then
     match.clear_window(win)
@@ -53,7 +65,7 @@ end
 ---@param win integer|nil # Defaults to the current window.
 ---@return boolean now_disabled
 function M.toggle(win)
-  win = win or vim.api.nvim_get_current_win()
+  win = resolve(win)
   local now = not M.is_disabled(win)
   M.set_disabled(now, win)
   return now
