@@ -10,7 +10,8 @@ Restored on the next session automatically. State is keyed by the path of the
 from a subdirectory. It is stored in Neovim's cache directory: it stays on this
 machine, and a moved checkout starts empty. Writes are debounced so a burst of
 toggles is one logical save, and flushed on `VimLeavePre` so the last toggle
-before `:qa` is never lost. Loading happens once, on `VimEnter`, because a
+before `:qa` is never lost. A save that fails is reported with a warning.
+Loading happens once, on `VimEnter`, because a
 session or `:cd` plugin may not have settled the project root earlier; when
 `setup()` runs after `VimEnter` (lazy loading), it loads right away. Spotlights
 set before that, with `add()` in the init file, stay and the stored ones join
@@ -31,7 +32,7 @@ exact buffer state it was recorded from.
 
 - **Module:** `persist.lua` (`M.save`, `M.load`, `M.flush`)
 - **Config:** `persist.enable` (default `true`), `persist.default` (default
-  `true`), `persist.debounce_ms` (default `500`)
+  `true`), `persist.debounce_ms` (default `500`, a whole number of milliseconds)
 - **Autocmds:** `VimEnter` (load), `VimLeavePre` (flush)
 
 ## Spotlight sets

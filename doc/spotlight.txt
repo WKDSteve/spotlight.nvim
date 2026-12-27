@@ -295,6 +295,8 @@ included: `:Spotlight add connection refused` needs no escaping.
 
 `:'<,'>Spotlight toggle` works from a visual selection: the selection is read
 from the '< and '> marks, which become valid exactly when a `:` command runs.
+A typed range that does not match those marks (`:5Spotlight toggle`) is
+refused.
 
 Every keymap action has a command, and vice versa. There is no feature that
 exists only on a key.
