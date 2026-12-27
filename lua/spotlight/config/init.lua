@@ -253,9 +253,11 @@ local function normalize_numbers(o)
     o.list.count_max_lines = DEFAULTS.list.count_max_lines
     current_issues[#current_issues + 1] = "list.count_max_lines must be a non-negative number — using the default"
   end
-  if type(o.persist.debounce_ms) ~= "number" or o.persist.debounce_ms < 0 then
+  -- A timer delay: whole and finite. NaN and a fraction both fail the `% 1` test.
+  local debounce = o.persist.debounce_ms
+  if type(debounce) ~= "number" or debounce < 0 or debounce == math.huge or debounce % 1 ~= 0 then
     o.persist.debounce_ms = DEFAULTS.persist.debounce_ms
-    current_issues[#current_issues + 1] = "persist.debounce_ms must be a non-negative number — using the default"
+    current_issues[#current_issues + 1] = "persist.debounce_ms must be a non-negative integer — using the default"
   end
   if type(o.match.max_text_len) ~= "number" or o.match.max_text_len < 1 then
     o.match.max_text_len = DEFAULTS.match.max_text_len
