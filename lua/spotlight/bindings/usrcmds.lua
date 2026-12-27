@@ -46,6 +46,11 @@ local function range_text(r)
   if r.line1 ~= r.line2 then
     return nil, "spotlight a selection within a single line"
   end
+  -- The columns are those of the '< '> marks whatever lines the command was given: a typed
+  -- `:5Spotlight toggle` would cut line 5 at the columns of an older selection elsewhere.
+  if vim.fn.line("'<") ~= r.line1 or vim.fn.line("'>") ~= r.line2 then
+    return nil, "no character-wise selection to read"
+  end
   local line = vim.api.nvim_buf_get_lines(0, r.line1 - 1, r.line1, false)[1]
   if not line then
     return nil, "empty line"

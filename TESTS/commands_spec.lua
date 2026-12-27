@@ -141,6 +141,19 @@ function M.run()
   t.eq("cmd/sets save: the whole name", sets_called.save, "my set")
   t.eq("cmd/sets delete: the whole name, not its first word", sets_called.delete, "my set")
 
+  -- ---------- a range without a selection of its own ----------
+  api.clear()
+  t.fixture({ "alpha beta", "gamma delta" })
+  vim.api.nvim_win_set_cursor(0, { 1, 0 })
+  vim.cmd("normal! vllll\27")
+  vim.cmd("2Spotlight toggle")
+  t.eq("cmd/toggle: a typed range does not borrow the columns of a selection elsewhere", registry.count(), 0)
+  vim.cmd("2Spotlight here")
+  t.eq("cmd/here: ...nor does here", registry.count(), 0)
+  vim.cmd("'<,'>Spotlight toggle")
+  t.eq("cmd/toggle: the selection itself is still read", registry.all()[1] and registry.all()[1].text, "alpha")
+  api.clear()
+
   -- ---------- preset keymaps ----------
   api.setup({ keymaps = { preset = true } })
   t.ok("keymaps: toggle_here (this occurrence only) bound in normal mode", mapped("<leader>sk", "n"))
