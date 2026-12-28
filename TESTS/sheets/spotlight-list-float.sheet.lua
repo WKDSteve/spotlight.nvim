@@ -13,20 +13,23 @@ return {
     { lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_helpers.lua"); _G.boot(nil, true)]] },
     { keys = "gg0\\sKw\\sK", note = "foo in the first color, bar in the second" },
 
-    { keys = "3G0\\sL", note = "from line 3, which has bar and no foo" },
+    { keys = "3G0", note = "to line 3, which has bar and no foo" },
+    -- without a redraw Neovim before 0.13 places the float at the cursor of the last one
+    { lua = "vim.cmd.redraw()" },
+    { keys = "\\sL" },
     { wait = [[_G.float_title() == "Spotlights — select to jump"]], note = "the float is open and has the cursor" },
     { expect = [[_G.shown() == "foo 3|bar 3"]], note = "a row per spotlight with its count in this buffer" },
-    -- the float lies over lines 2 to 5 of the screen, its text starts in column 6; the swatch is two cells wide
+    -- the float lies on lines 4 to 7 of the screen, below the cursor, its text starts in column 2; the swatch is two cells wide
     { hl = { text = "select to jump", group = "FloatTitle" }, note = "the title is drawn" },
     {
-      hl = { row = 3, col = 6, cols = 2, bg = "#ffd75f" },
+      hl = { row = 5, col = 2, cols = 2, bg = "#ffd75f" },
       note = "the swatch of foo, on the row the cursor is on (that row is drawn reversed)",
     },
-    { hl = { row = 4, col = 6, cols = 2, bg = "#87d7ff" }, note = "the swatch of bar" },
+    { hl = { row = 6, col = 2, cols = 2, bg = "#87d7ff" }, note = "the swatch of bar" },
     { hl = { row = 1, col = 1, cols = 3, bg = "#ffd75f" }, note = "foo in the text has the color of its swatch" },
     { hl = { row = 1, col = 5, cols = 3, bg = "#87d7ff" }, note = "bar has the color of its swatch" },
     {
-      expect = [[vim.fn.screenattr(4, 9) == vim.fn.screenattr(4, 20)]],
+      expect = [[vim.fn.screenattr(6, 5) == vim.fn.screenattr(6, 16)]],
       note = "the word in the row is plain, only the swatch is colored",
     },
 
