@@ -415,6 +415,26 @@ function M.run()
     pcall(vim.api.nvim_buf_delete, scratch, { force = true })
   end)
 
+  -- ---------- what match.max or the length cap keeps out is said ----------
+  do
+    local capped = fake_store()
+    capped.data[KEY] = {
+      spotlights = { { text = "one" }, { text = "two" }, { text = ("z"):rep(50) } },
+    }
+    config.setup({ match = { max = 1, max_text_len = 20 } })
+    t.with_modules({ [STORE] = capped }, function()
+      registry.clear()
+      local notes = t.notifications(function()
+        t.eq("load over the limits: what fits comes back", persist.load(), 1)
+      end)
+      t.eq("load over the limits: said once", #notes, 1)
+      t.contains("load over the limits: the count cap", notes[1] and notes[1].msg or "", "match.max (1) is reached: two")
+      t.contains("load over the limits: the length cap", notes[1] and notes[1].msg or "", "match.max_text_len")
+    end)
+    config.setup()
+    registry.clear()
+  end
+
   -- ---------- persists()/has_override() on a nil key ----------
   t.eq("persists(nil): follows the default", persist.persists(nil), true)
   t.eq("has_override(nil): there is nothing to override", persist.has_override(nil), false)

@@ -252,6 +252,21 @@ function M.run()
   registry.clear()
   t.eq("qf: no spotlights reports nothing found", qf.fill(nil), 0)
   vim.fn.setqflist({}, "r")
+
+  -- ---------- nav.wrap does not depend on 'wrapscan' ----------
+  t.fixture({ "foo", "x" })
+  registry.add({ text = "foo", kind = "literal" })
+  config.setup({ nav = { scope = "all", center = false, wrap = true } })
+  local wrapscan = vim.o.wrapscan
+  vim.o.wrapscan = false
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  local wrapped = nav.next()
+  local landed = vim.api.nvim_win_get_cursor(0)[1]
+  vim.o.wrapscan = wrapscan
+  t.ok("nav/nowrapscan: nav.wrap still wraps", wrapped)
+  t.eq("nav/nowrapscan: lands on line 1", landed, 1)
+  registry.clear()
+  config.setup()
 end
 
 return M

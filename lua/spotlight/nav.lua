@@ -154,9 +154,8 @@ function M.jump(dir, count, all_scopes)
   -- second `]k` on a line with two matches advances instead of re-finding the
   -- first. Backward it would skip a match left of the cursor on the same line.
   local flags = dir == 1 and "sz" or "bs"
-  if not opts.wrap then
-    flags = flags .. "W"
-  end
+  -- Say both ways: without a flag `search()` follows 'wrapscan'.
+  flags = flags .. (opts.wrap and "w" or "W")
 
   local moved = false
   for _ = 1, count do

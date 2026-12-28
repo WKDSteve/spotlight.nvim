@@ -434,10 +434,21 @@ function M.load()
       end
     end
   end
-  local restored, without_slot = registry.restore(allowed, { keep = true })
-  if #without_slot > 0 then
+  local restored, without_slot, rejected = registry.restore(allowed, { keep = true })
+  if #rejected > 0 then
     -- A stored one stays in the file: this session never had it, so it does not remove it.
-    lib.notify(registry.no_slot_message(without_slot), vim.log.levels.WARN)
+    lib.notify(registry.rejected_message(rejected), vim.log.levels.WARN)
+  end
+  -- `without_slot` also names current spotlights that found no other slot: those are not in `rejected`.
+  local named = {}
+  for _, entry in ipairs(rejected) do
+    named[entry.item.text] = true
+  end
+  local current = vim.tbl_filter(function(text)
+    return not named[text]
+  end, without_slot)
+  if #current > 0 then
+    lib.notify(registry.no_slot_message(current), vim.log.levels.WARN)
   end
   for text, item in pairs(select(2, own_items())) do
     if in_file[text] then
