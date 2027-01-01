@@ -230,6 +230,30 @@ function M.run()
   marks = select(2, drawn(1, "Spotlight1"))
   t.eq("a cell keeps its color in a line marked as a whole", marks, full(7))
 
+  -- The edge of an unmarked word in such a line has the line's color, wherever the line counts as marked.
+  ---@param row integer
+  ---@return integer
+  local function colored_edges(row)
+    drawn(row, "Spotlight1")
+    local ns, n = vim.api.nvim_get_namespaces().spotlight_columns_edge, 0
+    for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(0, ns, { row - 1, 0 }, { row - 1, -1 }, { details = true })) do
+      n = n + (mark[4].virt_text[1][2] and 1 or 0)
+    end
+    return n
+  end
+  local cased = { "WARN  Panic", "ERROR other", "last" }
+  open(cased, { match = { ignore_case = true } }, { "panic", "error" })
+  registry.set_line(registry.find_by_text("panic").id, true)
+  t.eq("the edges of a marked line follow ignore_case", colored_edges(1), 2)
+  open({ "WARN  panics", "ERROR other", "last" }, nil, { "panic", "ERROR" })
+  registry.set_line(registry.find_by_text("panic").id, true)
+  t.eq("a part of a word marks no line, so its edges stay plain", colored_edges(1), 0)
+  open({ "WARN  panic", "ERROR other", "WARN  panic", "last" }, nil, { "ERROR" })
+  local pinned = registry.add_at({ text = "panic", kind = "word" }, { buf = vim.api.nvim_get_current_buf(), row1 = 3, col1 = 7 })
+  registry.set_line(pinned.id or registry.find_by_text("panic").id, true)
+  t.eq("a pinned line colors the edges of its own line", colored_edges(3), 2)
+  t.eq("and of no other line", colored_edges(1), 0)
+
   -- ---------- case ----------
   open({ "Info  x", "ERROR x", "last" }, { match = { ignore_case = true } }, { "info" })
   marks = select(2, drawn(1, "Spotlight1"))

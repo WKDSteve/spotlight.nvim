@@ -36,6 +36,7 @@
 local config = require("spotlight.config")
 local lib = require("spotlight.util.lib")
 local match = require("spotlight.core.match")
+local pattern = require("spotlight.core.pattern")
 local registry = require("spotlight.core.registry")
 
 local M = {}
@@ -248,6 +249,25 @@ local version = 0
 local analysed = {}
 
 ---@internal
+--- Whether `item` marks `line` as a whole. Asked with the item's own pattern, so case and word boundaries count as they
+--- do for the match; a pinned spotlight belongs to one line of one buffer.
+---@param item Spotlight.Item
+---@param line string
+---@param row integer # 0-based.
+---@param buf integer
+---@return boolean
+local function marks_line(item, line, row, buf)
+  if not item.line then
+    return false
+  end
+  if item.scope == "buffer" then
+    return item.buf == buf and item.row1 == row + 1
+  end
+  local re = pattern.compile(item.pattern)
+  return re ~= nil and re:match_str(line) ~= nil
+end
+
+---@internal
 --- Bring the edges of lines `first` to `last` up to date. Only what differs is
 --- touched, since a changed extmark redraws its line.
 ---@param buf integer
@@ -265,7 +285,7 @@ local function place_edges(buf, first, last, lines, rows, items)
       -- In a line that is marked as a whole the edges of an unmarked word have its color.
       local line_hl
       for _, item in ipairs(items) do
-        if item.line and lines[row - first + 1]:find(item.text, 1, true) then
+        if marks_line(item, lines[row - first + 1], row, buf) then
           line_hl = item.hl
         end
       end
