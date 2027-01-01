@@ -44,8 +44,8 @@ What Neovim offers on its own does not cover it:
   - |:match| has three slots, no list, and no persistence.
 
 Requires Neovim 0.11+, "WKDSteve/lib.nvim" and "WKDSteve/ui.nvim". No
-Treesitter. No |TextChanged| or |CursorMoved| autocommand — see
-|spotlight-matchadd|.
+Treesitter. No |TextChanged| autocommand, and |CursorMoved| only while
+something is marked — see |spotlight-matchadd| and |spotlight-columns|.
 
 ==============================================================================
 2. WHY MATCHADD()                                          *spotlight-matchadd*
@@ -322,6 +322,10 @@ lua/spotlight/@types/), so lua_ls completes and checks the table.
         max = 64,
         max_text_len = 512,       -- see |spotlight-security|
       },
+      columns = {
+        enable = true,            -- see |spotlight-columns|
+        align = "center",         -- "center" | "left"
+      },
       cursor = {
         patterns = { ... },       -- Lua patterns, highest priority first
         fallback_cword = true,
@@ -487,6 +491,16 @@ loaded.
 The list deliberately does not honour a `vim.ui.select` override
 (telescope-ui-select, fzf-lua, dressing): a foreign picker only understands
 plain strings, so delegating would drop the per-row colors that are the point.
+
+                                                            *spotlight-columns*
+In aligned text (a log, a table) a marked word colors its whole column cell, so
+the blocks of `INFO` and `ERROR` end at the same place. With `columns.align =
+"center"` (the default) a word shorter than its column is shown in the middle of
+it, except in the line of the cursor, where it stands where it really is;
+`"left"` leaves it in place and colors the padding only. This is drawing only:
+the buffer, the counts and the jumps are unchanged. A word is a column cell when
+at least two spaces follow it and a neighboring line starts a word at both edges
+of the cell. `columns.enable = false` switches it off.
 
 ==============================================================================
 10. OCCURRENCE DENSITY (SIGN COLUMN)                             *spotlight-map*

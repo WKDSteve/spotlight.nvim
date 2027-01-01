@@ -32,7 +32,6 @@ local M = {}
 ---@type table<integer, table<integer, integer>>
 local ledger = {}
 
----@internal
 --- Whether `win` should carry spotlight matches.
 ---
 --- Floating windows are skipped: they are transient UI (the spotlight list
@@ -50,7 +49,7 @@ local ledger = {}
 --- which is what makes the opt-out survive a `:edit` for free.
 ---@param win integer
 ---@return boolean
-local function eligible(win)
+function M.eligible(win)
   if not vim.api.nvim_win_is_valid(win) then
     return false
   end
@@ -71,7 +70,7 @@ end
 local function all_windows()
   local out = {}
   for _, win in ipairs(vim.api.nvim_list_wins()) do
-    if eligible(win) then
+    if M.eligible(win) then
       out[#out + 1] = win
     end
   end
@@ -147,7 +146,7 @@ end
 ---@param priority integer
 ---@return nil
 function M.apply_window(win, items, priority)
-  if not eligible(win) then
+  if not M.eligible(win) then
     lib.debug("match: window skipped as ineligible (floating or invalid)", { win = win })
     return
   end

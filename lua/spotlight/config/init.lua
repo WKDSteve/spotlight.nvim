@@ -59,6 +59,7 @@ local KNOWN = {
   palette = { colors = true, colors_light = true, bold = true, reapply_on_colorscheme = true },
   match = { priority = true, ignore_case = true, word_boundaries = true, max = true, max_text_len = true },
   cursor = { patterns = true, fallback_cword = true, max_line_len = true },
+  columns = { enable = true, align = true },
   nav = { scope = true, wrap = true, center = true },
   list = { count = true, count_max_lines = true, count_scope = true, swatch = true },
   map = { sign_text = true, max_entries = true },
@@ -328,6 +329,23 @@ local function normalize_nav(o)
 end
 
 ---@internal
+--- Normalize `columns` to values `spotlight.columns` understands.
+---@param o Spotlight.Config
+---@return nil
+local function normalize_columns(o)
+  if type(o.columns.enable) ~= "boolean" then
+    current_issues[#current_issues + 1] = "columns.enable must be a boolean — using the default"
+    o.columns.enable = DEFAULTS.columns.enable
+  end
+  if o.columns.align ~= "left" and o.columns.align ~= "center" then
+    current_issues[#current_issues + 1] = ('columns.align must be "left" or "center" — using "%s"'):format(
+      DEFAULTS.columns.align
+    )
+    o.columns.align = DEFAULTS.columns.align
+  end
+end
+
+---@internal
 --- Normalize `list.count_scope` to a value `spotlight.core.count` understands.
 ---@param o Spotlight.Config
 ---@return nil
@@ -376,6 +394,7 @@ cfg = lib_config.new(DEFAULTS, {
     normalize_cursor_patterns(current)
     normalize_numbers(current)
     normalize_nav(current)
+    normalize_columns(current)
     normalize_list_count_scope(current)
     normalize_swatch(current)
     normalize_map_sign_text(current)

@@ -35,8 +35,9 @@ a 200-line sample.
 - **Cost stays proportional to the window.** `matchadd()` stores the pattern
   and Vim evaluates it in C over the visible lines. Anything that scans the
   whole buffer — to keep a count live, to invalidate on edit, to place a mark —
-  gives that away. There is deliberately no `TextChanged` and no `CursorMoved`
-  autocommand anywhere in this plugin, and adding one needs a very good
+  gives that away. There is deliberately no `TextChanged` autocommand anywhere in
+  this plugin, and the one `CursorMoved` handler (`columns.lua`) exists only
+  while something is marked and reads no text. Adding another needs a very good
   argument.
 - **Match counts are computed on demand**, when the list opens, and never
   maintained. That is the same rule stated for the one place people reach for

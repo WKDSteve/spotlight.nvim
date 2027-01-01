@@ -62,6 +62,11 @@ require("spotlight").setup({
     max_text_len = 512,       -- longest token accepted, in bytes
   },
 
+  columns = {
+    enable = true,            -- in aligned text (logs, tables) a marked word colors its whole column cell
+    align = "center",         -- "center": shown in the middle of the cell; "left": stays in place
+  },
+
   cursor = {
     -- Lua patterns, highest priority first. The first one whose match *spans
     -- the cursor column* wins. See config/DEFAULTS.lua for the full list.

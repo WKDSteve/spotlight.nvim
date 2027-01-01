@@ -26,7 +26,14 @@ a slow path, it is an unusable one.
 evaluates it in C over the visible lines only. Cost is proportional to the
 window, not to the file. A text change needs no invalidation at all, because
 nothing position-shaped was ever stored. There is deliberately no
-`TextChanged` and no `CursorMoved` autocommand anywhere in this plugin.
+`TextChanged` autocommand anywhere in this plugin, and no `CursorMoved` one
+while nothing is marked.
+
+The [column cells](FEATURES/RENDERING.md#whole-column-cells) keep to the same
+rule: a decoration provider works them out for the lines being drawn and stores
+nothing. Its one `CursorMoved` handler, registered only while something is marked
+and `columns.align` is `"center"`, redraws the line the cursor left and the one it
+reached; it reads no text.
 
 The price is that a match is window-local, so a little bookkeeping
 (`window -> { spotlight id -> match id }`) plus three window autocommands make

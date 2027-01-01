@@ -34,6 +34,33 @@ the terminal's 256-color cube and slots get harder to tell apart;
 - **Autocmds:** `ColorScheme`, `OptionSet background` — see
   [autocommands](../BINDINGS.md#autocommands)
 
+## Whole column cells
+
+In a log or a table the words of one column differ in length, so their colored
+blocks would end at different places. In aligned text a spotlight therefore fills
+its whole column cell, and a word shorter than the column is shown in the middle
+of it:
+
+```text
+INFO  worker-7 start          [INFO ] [worker-7] start
+ERROR cache    flush    ->    [ERROR] [ cache  ] flush
+```
+
+Only the drawing changes: the file, the match counts and the jumps stay as they
+are. In the line of the cursor the word is shown where it really is, so the
+cursor sits on the character it is on; inside a selection nothing is filled.
+
+A word counts as a column cell when at least two spaces follow it and the line
+above or below starts a word at both edges of the cell. Ordinary text, and the
+last column, look as before. Columns separated by tabs are left alone, and so are
+spotlights in whole-line mode.
+
+- **Module:** `columns.lua`
+- **Config:** `columns.enable` (default `true`), `columns.align` (`"center"`, the
+  default, or `"left"`: the word stays in place, only the padding is colored)
+- **Autocmds:** `CursorMoved`, `CursorMovedI`, only while something is marked and
+  words are centered — see [autocommands](../BINDINGS.md#autocommands)
+
 ## Locking a palette slot
 
 A spotlight can lock its slot — "keep this one on slot 1 forever", for a

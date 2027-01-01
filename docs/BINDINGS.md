@@ -127,7 +127,8 @@ exists only on a key.
 ## Autocommands
 
 All idempotent — their augroups are cleared on every `setup()`. There is
-deliberately **no `TextChanged` and no `CursorMoved`** handler anywhere: a
+deliberately **no `TextChanged`** handler anywhere, and `CursorMoved` is only
+listened to while something is marked and words are centered in their column: a
 pattern-based highlight needs no invalidation when the text moves, and that is
 the whole reason `matchadd()` was chosen over extmarks.
 
@@ -136,6 +137,7 @@ the whole reason `matchadd()` was chosen over extmarks.
 | `spotlight_windows` | `WinNew`, `BufWinEnter`, `TabNewEntered` | `*` | Apply every active spotlight to windows that have none yet. `matchadd()` is window-local, so this is what makes the marking look global. All three are needed: `WinNew` for a `:split`, `BufWinEnter` for a buffer shown in an existing window, `TabNewEntered` for a tab created with its window already in place. Deferred one tick, because on `WinNew` the new window is not yet current. |
 | `spotlight_windows` | `WinClosed` | `*` | Drop the closed window's ledger entry. The matches died with the window, so `matchdelete()` on those ids would only fail. |
 | `spotlight_windows` | `BufWipeout`, `BufDelete` | `*` | Drop every "this occurrence only" spotlight pinned to the buffer that just disappeared. |
+| `spotlight_columns` | `CursorMoved`, `CursorMovedI` | `*` | Redraw the line the cursor left and the one it reached, since the cursor line shows its words uncentered. Registered only while something is marked and `columns.align` is `"center"`. |
 | `spotlight_highlights` | `ColorScheme` | `*` | Redefine `Spotlight1..8`. A colorscheme clears highlight groups it does not know about. Gated by `palette.reapply_on_colorscheme`. |
 | `spotlight_highlights` | `OptionSet` | `background` | Switch between `palette.colors` and `palette.colors_light`. |
 | `spotlight_persist` | `VimEnter` | `*` | Load the persisted snapshot, once. During startup `setup()` leaves it to this event: a session or `:cd` plugin may not have settled the project root yet, and the store is keyed by it. A `setup()` that runs after `VimEnter` (lazy loading) loads right away. Gated by `persist.enable`. |

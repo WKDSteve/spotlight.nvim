@@ -734,6 +734,7 @@ function M.setup(opts)
   end
   config.setup(opts)
   palette.apply()
+  require("spotlight.columns").setup()
   persist.setup()
   require("spotlight.bindings").setup(config.options)
 

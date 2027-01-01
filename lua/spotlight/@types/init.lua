@@ -131,6 +131,7 @@
 ---@class Spotlight.Config
 ---@field palette? Spotlight.PaletteOpts
 ---@field match? Spotlight.MatchOpts
+---@field columns? Spotlight.ColumnsOpts
 ---@field cursor? Spotlight.CursorOpts
 ---@field nav? Spotlight.NavOpts
 ---@field list? Spotlight.ListOpts
@@ -175,6 +176,11 @@
 ---@field word_boundaries? boolean # Wrap `word`-kind tokens in `\<`/`\>`.
 ---@field max? integer          # Refuse to add more than this many spotlights at once.
 ---@field max_text_len? integer # Longest token accepted, in bytes. Bounds the pattern handed to `matchadd()`.
+
+--- Marked words in aligned text (logs, tables) fill their column cell.
+---@class Spotlight.ColumnsOpts
+---@field enable? boolean
+---@field align? "left"|"center" # Where a word shorter than its column is shown.
 
 ---@class Spotlight.CursorOpts
 ---@field patterns? string[] # Lua patterns, highest priority first; first one whose match spans the cursor wins.

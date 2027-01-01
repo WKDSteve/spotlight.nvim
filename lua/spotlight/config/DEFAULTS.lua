@@ -79,6 +79,18 @@ local DEFAULTS = {
     max_text_len = 512,
   },
 
+  -- ---------- aligned columns ----------
+  columns = {
+    -- In a log or table, a marked word colors its whole column cell, so the
+    -- blocks of `INFO` and `ERROR` end at the same place. Display only; text
+    -- without aligned columns looks as before.
+    enable = true,
+    -- "center": a word shorter than its column is shown in the middle of it,
+    -- except in the line of the cursor, where it stands where it really is.
+    -- "left": the word stays in place, only the padding is colored.
+    align = "center",
+  },
+
   -- ---------- token under the cursor ----------
   cursor = {
     -- Lua patterns, highest priority first. The first pattern with a match
