@@ -59,7 +59,7 @@ local KNOWN = {
   palette = { colors = true, colors_light = true, bold = true, reapply_on_colorscheme = true },
   match = { priority = true, ignore_case = true, word_boundaries = true, max = true, max_text_len = true },
   cursor = { patterns = true, fallback_cword = true, max_line_len = true },
-  columns = { enable = true, align = true },
+  columns = { enable = true, align = true, padding = true },
   nav = { scope = true, wrap = true, center = true },
   list = { count = true, count_max_lines = true, count_scope = true, swatch = true },
   map = { sign_text = true, max_entries = true },
@@ -342,6 +342,11 @@ local function normalize_columns(o)
       DEFAULTS.columns.align
     )
     o.columns.align = DEFAULTS.columns.align
+  end
+  local padding = o.columns.padding
+  if type(padding) ~= "number" or padding < 0 or padding > 10 or padding % 1 ~= 0 then
+    o.columns.padding = DEFAULTS.columns.padding
+    current_issues[#current_issues + 1] = "columns.padding must be a whole number from 0 to 10 — using the default"
   end
 end
 

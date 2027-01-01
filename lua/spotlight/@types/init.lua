@@ -181,6 +181,7 @@
 ---@class Spotlight.ColumnsOpts
 ---@field enable? boolean
 ---@field align? "left"|"center" # Where a word shorter than its column is shown.
+---@field padding? integer # Spaces shown at both edges of a cell, 0 to 10.
 
 ---@class Spotlight.CursorOpts
 ---@field patterns? string[] # Lua patterns, highest priority first; first one whose match spans the cursor wins.

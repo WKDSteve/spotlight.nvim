@@ -65,6 +65,7 @@ require("spotlight").setup({
   columns = {
     enable = true,            -- in aligned text (logs, tables) a marked word colors its whole column cell
     align = "center",         -- "center": shown in the middle of the cell; "left": stays in place
+    padding = 1,              -- spaces shown at both edges of the cell, 0 to 10
   },
 
   cursor = {

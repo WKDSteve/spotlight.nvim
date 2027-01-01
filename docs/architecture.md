@@ -30,8 +30,9 @@ nothing position-shaped was ever stored. There is deliberately no
 while nothing is marked.
 
 The [column cells](FEATURES/RENDERING.md#whole-column-cells) keep to the same
-rule: a decoration provider works them out for the lines being drawn and stores
-nothing. Its one `CursorMoved` handler, registered only while something is marked
+rule: a decoration provider works them out for the lines around the window, again
+only when the text or the spotlights changed. The spaces at their edges are the
+one thing stored in the buffer, as virtual text in those lines. Its one `CursorMoved` handler, registered only while something is marked
 and `columns.align` is `"center"`, redraws the line the cursor left and the one it
 reached; it reads no text.
 

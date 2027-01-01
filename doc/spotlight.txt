@@ -325,6 +325,7 @@ lua/spotlight/@types/), so lua_ls completes and checks the table.
       columns = {
         enable = true,            -- see |spotlight-columns|
         align = "center",         -- "center" | "left"
+        padding = 1,              -- spaces at both edges of a cell
       },
       cursor = {
         patterns = { ... },       -- Lua patterns, highest priority first
@@ -498,9 +499,11 @@ the blocks of `INFO` and `ERROR` end at the same place. With `columns.align =
 "center"` (the default) a word shorter than its column is shown in the middle of
 it, except in the line of the cursor, where it stands where it really is;
 `"left"` leaves it in place and colors the padding only. This is drawing only:
-the buffer, the counts and the jumps are unchanged. A word is a column cell when
-at least two spaces follow it and a neighboring line starts a word at both edges
-of the cell. `columns.enable = false` switches it off.
+the buffer, the counts and the jumps are unchanged. `columns.padding` spaces are
+shown at both edges of a cell, in every line of the table, so the columns stay
+aligned. A column is a run of at least two lines that all start a word at both
+edges of the cell, one of them with two or more spaces in front of the next
+column. `columns.enable = false` switches it off.
 
 ==============================================================================
 10. OCCURRENCE DENSITY (SIGN COLUMN)                             *spotlight-map*

@@ -38,26 +38,31 @@ the terminal's 256-color cube and slots get harder to tell apart;
 
 In a log or a table the words of one column differ in length, so their colored
 blocks would end at different places. In aligned text a spotlight therefore fills
-its whole column cell, and a word shorter than the column is shown in the middle
-of it:
+its whole column cell, with a space at both edges, and a word shorter than the
+column is shown in the middle of it:
 
 ```text
-INFO  worker-7 start          [INFO ] [worker-7] start
-ERROR cache    flush    ->    [ERROR] [ cache  ] flush
+INFO  worker-7 start          [ INFO  ] [ worker-7 ] start
+ERROR cache    flush    ->    [ ERROR ] [  cache   ] flush
 ```
+
+The space at the edges moves what is behind it, so every line of the table gets
+it, marked or not, and the columns stay aligned.
 
 Only the drawing changes: the file, the match counts and the jumps stay as they
 are. In the line of the cursor the word is shown where it really is, so the
 cursor sits on the character it is on; inside a selection nothing is filled.
 
-A word counts as a column cell when at least two spaces follow it and the line
-above or below starts a word at both edges of the cell. Ordinary text, and the
+A column is a run of at least two lines that all start a word at both edges of
+the cell, one of them with two or more spaces in front of the next column.
+Ordinary text, and the
 last column, look as before. Columns separated by tabs are left alone, and so are
 spotlights in whole-line mode.
 
 - **Module:** `columns.lua`
 - **Config:** `columns.enable` (default `true`), `columns.align` (`"center"`, the
-  default, or `"left"`: the word stays in place, only the padding is colored)
+  default, or `"left"`: the word stays in place, only the padding is colored), `columns.padding` (default `1`: spaces at both edges,
+  `0` turns them off)
 - **Autocmds:** `CursorMoved`, `CursorMovedI`, only while something is marked and
   words are centered — see [autocommands](../BINDINGS.md#autocommands)
 

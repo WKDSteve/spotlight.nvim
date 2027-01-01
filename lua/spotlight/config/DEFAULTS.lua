@@ -89,6 +89,10 @@ local DEFAULTS = {
     -- except in the line of the cursor, where it stands where it really is.
     -- "left": the word stays in place, only the padding is colored.
     align = "center",
+    -- Spaces shown at both edges of a cell, so the color does not end right at
+    -- the first and last letter. The columns behind it move along, in every
+    -- line of the table. 0 turns it off.
+    padding = 1,
   },
 
   -- ---------- token under the cursor ----------
